@@ -1,3 +1,5 @@
+using System.Text.Json;
+using MusicLayer.Shared.Library;
 using Android.Content;
 using Android.Media;
 using Uri = Android.Net.Uri;
@@ -16,17 +18,101 @@ public sealed class AndroidPlayback
     private bool playWhenReady;
     private int index = -1;
 
+    private const string BookmarkKey = "PlaybackBookmark";
+    private int pendingPosition;
+    private readonly IDispatcherTimer checkpointTimer;
+    private IReadOnlyList<LibraryTrack>? capturedQueue;
+    private LibraryCatalogTrack[] savedTracks = [];
+    private bool remember = Preferences.Default.Get("RememberSession", false);
+    public bool RememberSession => remember;
+
+    public AndroidPlayback()
+    {
+        checkpointTimer = Microsoft.Maui.Dispatching.Dispatcher.GetForCurrentThread()!.CreateTimer();
+        checkpointTimer.Interval = TimeSpan.FromSeconds(5);
+        checkpointTimer.Tick += (_, _) => SaveBookmark();
+    }
+
+    internal void SetRememberSession(bool enabled)
+    {
+        remember = enabled;
+        Preferences.Default.Set("RememberSession", enabled);
+        if (!enabled) Preferences.Default.Remove(BookmarkKey);
+        UpdateCheckpoint();
+    }
+
+    internal void RestoreSession(IReadOnlyList<LibraryTrack> catalog, IReadOnlySet<string> permissions)
+    {
+        if (!remember || Current is not null || Preferences.Default.Get(BookmarkKey, "") is not { Length: > 0 } json) return;
+        PlaybackBookmark? bookmark;
+        try { bookmark = JsonSerializer.Deserialize(json, PlaybackBookmarkJsonContext.Default.PlaybackBookmark)?.WithReadAccess(permissions); }
+        catch (JsonException) { bookmark = null; }
+        if (bookmark is null) { Preferences.Default.Remove(BookmarkKey); return; }
+
+        var known = catalog.Where(t => t.ContentUri is not null).DistinctBy(t => t.ContentUri).ToDictionary(t => t.ContentUri!);
+        var restored = bookmark.Queue.Select((t, i) => known.TryGetValue(t.ContentUri!, out var track)
+            ? track : LibraryPage.CreateTrack(t, i)).ToArray();
+        Queue = restored;
+        index = Array.FindIndex(restored, t => t.ContentUri == bookmark.ActiveUri);
+        pendingPosition = bookmark.Position;
+        Shuffle = bookmark.Shuffle;
+        Repeat = bookmark.Repeat;
+        Notify();
+    }
+
+    private void SaveBookmark()
+    {
+        if (!remember || Current?.ContentUri is not { } uri) return;
+        if (!ReferenceEquals(capturedQueue, Queue))
+        {
+            savedTracks = Queue.Select(t => new LibraryCatalogTrack(Path.GetFileName(t.Row.Song.FilePath),
+                t.Row.Song.Metadata, Path.GetFileName(t.ArtworkPath)) { ContentUri = t.ContentUri }).ToArray();
+            capturedQueue = Queue;
+        }
+        var snapshot = new PlaybackBookmark(savedTracks, uri, Position, Shuffle, Repeat);
+        Preferences.Default.Set(BookmarkKey, JsonSerializer.Serialize(snapshot, PlaybackBookmarkJsonContext.Default.PlaybackBookmark));
+    }
+
+    internal void Checkpoint() => SaveBookmark();
+
+    private void UpdateCheckpoint()
+    {
+        SaveBookmark();
+        if (remember && IsPlaying)
+        {
+            if (!checkpointTimer.IsRunning) checkpointTimer.Start();
+        }
+        else checkpointTimer.Stop();
+    }
+
+    internal event EventHandler? PositionSeeked;
     public event EventHandler? Changed;
     public IReadOnlyList<LibraryTrack> Queue { get; private set; } = [];
     public LibraryTrack? Current => index >= 0 && index < Queue.Count ? Queue[index] : null;
     public bool IsPlaying => ready && player?.IsPlaying == true;
     public bool IsPreparing => preparing;
     public bool CanPause => IsPlaying || (preparing && playWhenReady);
-    public int Position => ready ? player?.CurrentPosition ?? 0 : 0;
-    public int Duration => ready ? Math.Max(0, player?.Duration ?? 0) : 0;
+    public int Position => pendingPosition > 0 || !ready ? pendingPosition : player?.CurrentPosition ?? 0;
+    public int Duration => ready ? Math.Max(0, player?.Duration ?? 0) : (int)Math.Clamp(Current?.Row.Song.Metadata?.Duration?.TotalMilliseconds ?? 0, 0, int.MaxValue);
     public bool Shuffle { get; private set; }
     public int Repeat { get; private set; }
     public string? Error { get; private set; }
+
+    private float gain = MobileSettings.Volume / 100f;
+    private bool ducked;
+
+    internal void SetVolume(int percent)
+    {
+        MobileSettings.Volume = percent;
+        gain = Math.Clamp(percent, 0, 100) / 100f;
+        ApplyGain();
+    }
+
+    private void ApplyGain()
+    {
+        float level = ducked ? gain * .2f : gain;
+        if (ready) player?.SetVolume(level, level);
+    }
 
     public void Play(IReadOnlyList<LibraryTrack> tracks, LibraryTrack track)
     {
@@ -62,7 +148,7 @@ public sealed class AndroidPlayback
     public void Resume()
     {
         if (Current is null) return;
-        if (!ready && !preparing) { PlayAt(index); return; }
+        if (!ready && !preparing) { PlayAt(index, pendingPosition); return; }
         playWhenReady = true;
         if (ready && RequestFocus()) player!.Start();
         Notify();
@@ -79,8 +165,10 @@ public sealed class AndroidPlayback
 
     public void Seek(int milliseconds, bool precise = false)
     {
+        pendingPosition = Math.Clamp(milliseconds, 0, Duration);
+        PositionSeeked?.Invoke(this, EventArgs.Empty);
         if (ready)
-            player!.SeekTo(Math.Clamp(milliseconds, 0, Duration),
+            player!.SeekTo(pendingPosition,
                 precise ? MediaPlayerSeekMode.Closest : MediaPlayerSeekMode.ClosestSync);
         Notify();
     }
@@ -110,10 +198,11 @@ public sealed class AndroidPlayback
         else if (completed) Stop();
     }
 
-    private void PlayAt(int position)
+    private void PlayAt(int position, int resumePosition = 0)
     {
         if ((uint)position >= (uint)Queue.Count) return;
         ReleasePlayer();
+        pendingPosition = resumePosition;
         index = position;
         Error = null;
         playWhenReady = preparing = true;
@@ -142,8 +231,10 @@ public sealed class AndroidPlayback
     internal void Detach(PlaybackService owner)
     {
         if (service != owner) return;
+        pendingPosition = Position;
         service = null;
         ReleasePlayer();
+        pendingPosition = 0;
         ReleaseFocus();
         Notify();
     }
@@ -164,10 +255,13 @@ public sealed class AndroidPlayback
                 if (player != media) return;
                 ready = true;
                 preparing = false;
+                ApplyGain();
+                if (pendingPosition > 0)
+                    media.SeekTo(Math.Clamp(pendingPosition, 0, Duration), MediaPlayerSeekMode.Closest);
                 if (playWhenReady && RequestFocus()) media.Start();
                 Notify();
             };
-            media.SeekComplete += (_, _) => { if (player == media) Notify(); };
+            media.SeekComplete += (_, _) => { if (player == media) { pendingPosition = 0; Notify(); } };
             media.Completion += (_, _) => { if (player == media) Advance(completed: true); };
             media.Error += (_, args) =>
             {
@@ -204,6 +298,8 @@ public sealed class AndroidPlayback
 
     private void ReleaseFocus()
     {
+        ducked = false;
+        ApplyGain();
         if (focus is not null)
         {
             var audio = (AudioManager)context.GetSystemService(Context.AudioService)!;
@@ -221,12 +317,17 @@ public sealed class AndroidPlayback
         {
             if (change == AudioFocus.Gain)
             {
-                if (owner.ready) owner.player?.SetVolume(1, 1);
+                owner.ducked = false;
+                owner.ApplyGain();
                 if (owner.resumeAfterInterruption && owner.ready) owner.player?.Start();
                 owner.resumeAfterInterruption = false;
                 owner.Notify();
             }
-            else if (change == AudioFocus.LossTransientCanDuck && owner.ready) owner.player?.SetVolume(.2f, .2f);
+            else if (change == AudioFocus.LossTransientCanDuck)
+            {
+                owner.ducked = true;
+                owner.ApplyGain();
+            }
             else if (change == AudioFocus.LossTransient)
             {
                 owner.resumeAfterInterruption = owner.IsPlaying;
@@ -255,6 +356,7 @@ public sealed class AndroidPlayback
     public void Stop()
     {
         ReleasePlayer();
+        pendingPosition = 0;
         ReleaseFocus();
         var owner = service;
         service = null;
@@ -264,6 +366,7 @@ public sealed class AndroidPlayback
 
     private void Notify()
     {
+        UpdateCheckpoint();
         service?.RefreshNotification();
         Changed?.Invoke(this, EventArgs.Empty);
     }

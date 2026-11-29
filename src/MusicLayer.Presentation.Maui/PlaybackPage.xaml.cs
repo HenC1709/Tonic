@@ -16,11 +16,12 @@ public partial class PlaybackPage : ContentPage
     internal event EventHandler? LibraryRequested;
     internal event EventHandler? LyricsRequested;
 
-    public PlaybackPage(AndroidPlayback playback, TagLibTrackMetadataReader metadata)
+    public PlaybackPage(AndroidPlayback playback, TagLibTrackMetadataReader metadata, MobilePlaylists collections)
     {
         InitializeComponent();
         this.playback = playback;
         this.metadata = metadata;
+        Favorite.Connect(playback, collections);
         clock = Dispatcher.CreateTimer();
         clock.Interval = TimeSpan.FromMilliseconds(250);
         clock.Tick += (_, _) => UpdatePosition();

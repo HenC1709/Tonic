@@ -20,15 +20,28 @@ public sealed class MainActivity : MauiAppCompatActivity
     internal Task<string[]> PickAudioAsync() =>
         PickDocumentsAsync(["audio/*", "application/flac", "application/x-flac"], allowMultiple: true);
 
+    internal async Task<string?> PickFolderAsync() =>
+        (await PickDocumentsAsync(null, false, folder: true)).FirstOrDefault();
+
     internal async Task<string?> PickLrcAsync() =>
         (await PickDocumentsAsync(mimeTypes: null, allowMultiple: false)).FirstOrDefault();
 
-    private Task<string[]> PickDocumentsAsync(string[]? mimeTypes, bool allowMultiple)
+    private Task<string[]> PickDocumentsAsync(string[]? mimeTypes, bool allowMultiple, bool folder = false)
     {
         if (documentSelection is not null) return Task.FromResult(Array.Empty<string>());
-        using var intent = new Intent(Intent.ActionOpenDocument);
-        intent.AddCategory(Intent.CategoryOpenable);
-        intent.SetType("*/*");
+        using var intent = new Intent(folder ? Intent.ActionOpenDocumentTree : Intent.ActionOpenDocument);
+        if (!folder)
+        {
+            intent.AddCategory(Intent.CategoryOpenable);
+            intent.SetType("*/*");
+        }
+        if ((folder || allowMultiple) && MobileSettings.ImportFolder is { Length: > 0 } saved)
+        {
+            using var tree = global::Android.Net.Uri.Parse(saved)!;
+            using var initial = global::Android.Provider.DocumentsContract.BuildDocumentUriUsingTree(tree,
+                global::Android.Provider.DocumentsContract.GetTreeDocumentId(tree));
+            intent.PutExtra(global::Android.Provider.DocumentsContract.ExtraInitialUri, initial);
+        }
         if (mimeTypes is not null) intent.PutExtra(Intent.ExtraMimeTypes, mimeTypes);
         intent.PutExtra(Intent.ExtraAllowMultiple, allowMultiple);
         intent.AddFlags(ActivityFlags.GrantReadUriPermission);

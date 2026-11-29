@@ -19,12 +19,14 @@ public partial class LyricsPage : ContentPage
     private bool followQueued;
     private int shownSecond = -1;
     private bool importing;
+    private bool realtime;
+    private bool followLyrics;
 
     internal event EventHandler? PlaybackRequested;
     internal event EventHandler? SearchRequested;
     internal event EventHandler? ImportRequested;
 
-    public LyricsPage(AndroidPlayback playback, LoadTrackLyrics loadLyrics, LocalLrcStore local)
+    public LyricsPage(AndroidPlayback playback, LoadTrackLyrics loadLyrics, LocalLrcStore local, MobilePlaylists collections)
     {
         InitializeComponent();
         this.playback = playback;
@@ -35,7 +37,7 @@ public partial class LyricsPage : ContentPage
             return Task.CompletedTask;
         });
         BindingContext = model;
-        MiniPlayer.Connect(playback);
+        MiniPlayer.Connect(playback, collections);
         clock = Dispatcher.CreateTimer();
         clock.Interval = TimeSpan.FromMilliseconds(180);
         clock.Tick += (_, _) => UpdateLyricsPosition();
@@ -44,7 +46,12 @@ public partial class LyricsPage : ContentPage
     protected override void OnAppearing()
     {
         base.OnAppearing();
+        realtime = MobileSettings.RealtimeLyrics;
+        followLyrics = MobileSettings.FollowLyrics;
+        Resources["DistantVerse"] = Color.FromArgb(MobileSettings.DimLyrics ? "#6D8987" : "#F2F8F7");
+        Resources["NearbyVerse"] = Color.FromArgb(MobileSettings.DimLyrics ? "#86A19D" : "#F2F8F7");
         model.PropertyChanged += OnLyricsChanged;
+        playback.PositionSeeked += ResetFollow;
         playback.Changed += RefreshTrack;
         SetTrack(playback.Current);
         model.IsOpen = true;
@@ -55,6 +62,7 @@ public partial class LyricsPage : ContentPage
     protected override void OnDisappearing()
     {
         clock.Stop();
+        playback.PositionSeeked -= ResetFollow;
         playback.Changed -= RefreshTrack;
         model.PropertyChanged -= OnLyricsChanged;
         model.IsOpen = false;
@@ -103,6 +111,13 @@ public partial class LyricsPage : ContentPage
         FollowActive();
     }
 
+    private void ResetFollow(object? sender, EventArgs e)
+    {
+        followAfter = 0;
+        followedIndex = -1;
+        if (VerseList.Handler?.PlatformView is RecyclerView list) list.StopScroll();
+    }
+
     private void FollowActive()
     {
         if (followQueued || !CanFollow()) return;
@@ -111,27 +126,17 @@ public partial class LyricsPage : ContentPage
         {
             followQueued = false;
             if (!CanFollow() || VerseList.Handler?.PlatformView is not RecyclerView list ||
-                list.GetLayoutManager() is not { } layout) return;
+                list.GetLayoutManager() is not LinearLayoutManager layout) return;
 
             int index = model.ActiveLineIndex;
+            if (index >= (list.GetAdapter()?.ItemCount ?? 0) || list.IsComputingLayout) return;
             list.StopScroll();
-            int viewport = list.Height - list.PaddingTop - list.PaddingBottom;
-            if (layout.FindViewByPosition(index) is { } verse)
-            {
-                int readingOffset = Math.Clamp((int)(viewport * .38), 0, Math.Max(0, viewport - verse.Height));
-                int delta = layout.GetDecoratedTop(verse) - list.PaddingTop - readingOffset;
-                if (Math.Abs(delta) > 1) list.SmoothScrollBy(0, delta);
-            }
-            else
-            {
-                VerseList.ScrollTo(model.Rows[index], position: ScrollToPosition.Center,
-                    animate: followedIndex >= 0 && Math.Abs(index - followedIndex) <= 2);
-            }
+            layout.ScrollToPositionWithOffset(index, list.PaddingTop);
             followedIndex = index;
         });
     }
 
-    private bool CanFollow() => model.IsOpen && VerseList.IsVisible && VerseList.Height > 0 &&
+    private bool CanFollow() => followLyrics && model.IsOpen && VerseList.IsVisible && VerseList.Height > 0 &&
         Environment.TickCount64 >= followAfter && model.ActiveLineIndex >= 0 && model.ActiveLineIndex != followedIndex;
 
     private void ReadVersesManually(object? sender, ItemsViewScrolledEventArgs e)
@@ -174,14 +179,15 @@ public partial class LyricsPage : ContentPage
         bool synchronized = kind == LyricsDocumentKind.Synchronized;
         bool plain = kind == LyricsDocumentKind.Plain;
         bool loading = displayedTrack is not null && kind is null;
-        VerseList.IsVisible = ReadingHint.IsVisible = synchronized;
-        PlainLyrics.IsVisible = plain;
+        VerseList.IsVisible = ReadingHint.IsVisible = synchronized && realtime;
+        PlainLyrics.IsVisible = plain || (synchronized && !realtime);
+        PlainBody.Text = synchronized && !realtime ? string.Join("\n", model.Rows.Select(row => row.Text)) : model.PlainText;
         StatePanel.IsVisible = !synchronized && !plain;
         Loading.IsVisible = Loading.IsRunning = loading;
         StateIcon.IsVisible = !loading;
         Mode.Text = kind switch
         {
-            LyricsDocumentKind.Synchronized => "SÍNCRONAS",
+            LyricsDocumentKind.Synchronized => realtime ? "SÍNCRONAS" : "LECTURA",
             LyricsDocumentKind.Plain => "SIN TIEMPOS",
             LyricsDocumentKind.Instrumental => "INSTRUMENTAL",
             null => "BUSCANDO",
@@ -208,7 +214,7 @@ public partial class LyricsPage : ContentPage
     private async void OpenLyricsOptions(object? sender, EventArgs e)
     {
         if (displayedTrack is not { ContentUri: not null } track || importing) return;
-        var result = await DisplayActionSheetAsync("Opciones de letra", "Cancelar", null, "Añadir archivo .lrc");
+        var result = await TonicDialog.Actions("Opciones de letra", "Cancelar", "Añadir archivo .lrc");
         if (result == "Añadir archivo .lrc") await ImportLrcAsync(track);
     }
 
@@ -233,13 +239,13 @@ public partial class LyricsPage : ContentPage
         catch (OperationCanceledException) { }
         catch (InvalidDataException error)
         {
-            if (model.IsOpen) await DisplayAlertAsync("No se pudo añadir la letra", error.Message, "Aceptar");
+            if (model.IsOpen) await TonicDialog.Alert("No se pudo añadir la letra", error.Message, "Aceptar");
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or
                                       Java.IO.IOException or Java.Lang.SecurityException)
         {
             if (model.IsOpen)
-                await DisplayAlertAsync("No se pudo añadir la letra", "Volvé a elegir un archivo .lrc que se pueda leer.", "Aceptar");
+                await TonicDialog.Alert("No se pudo añadir la letra", "Volvé a elegir un archivo .lrc que se pueda leer.", "Aceptar");
         }
         finally { importing = false; }
     }

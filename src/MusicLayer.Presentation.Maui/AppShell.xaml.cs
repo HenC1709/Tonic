@@ -4,11 +4,11 @@ public partial class AppShell : Shell
 {
     private static readonly Color Primary = Color.FromArgb("#F2F8F7");
     private static readonly Color Secondary = Color.FromArgb("#9AB9B5");
-    private static readonly Color Accent = Color.FromArgb("#25E8A4");
+
     private readonly FlyoutItem main = new() { Route = "principal", Title = "Tonic" };
     private readonly Dictionary<Tab, Grid> menuRows = [];
 
-    public AppShell(LibraryPage library, PlaybackPage playbackPage, LyricsPage lyrics, Platforms.Android.AndroidPlayback playback)
+    public AppShell(LibraryPage library, PlaybackPage playbackPage, LyricsPage lyrics, PlaylistsPage playlists, SettingsPage settings)
     {
         InitializeComponent();
 
@@ -34,13 +34,25 @@ public partial class AppShell : Shell
             await SelectTabAsync(libraryTab);
             await library.ImportSongsAsync();
         };
-        AddPendingTab("playlists", "Playlists", "list_music.png", "Organizá tu música en listas");
+        AddTab(menu, "playlists", "Playlists", "list_music.png", "Organizá tu música en listas", () => playlists);
+        playlists.PlaybackRequested += async (_, _) => await SelectTabAsync(playbackTab);
         menu.Children.Add(CreateMenuRow("Importar música", "Elegí archivos para tu biblioteca", "folder_open.png", async () =>
         {
             await SelectTabAsync(libraryTab);
             await library.ImportSongsAsync();
         }));
-        AddPendingTab("ajustes", "Ajustes", "settings.png", "Configurá tu biblioteca y el audio");
+        AddTab(menu, "ajustes", "Ajustes", "settings.png", "Configurá tu biblioteca, el audio y las letras", () => settings);
+        settings.PlaybackRequested += async (_, _) => await SelectTabAsync(playbackTab);
+        settings.SearchRequested += async (_, _) =>
+        {
+            await SelectTabAsync(libraryTab);
+            library.OpenSearch();
+        };
+        settings.ImportRequested += async (_, _) =>
+        {
+            await SelectTabAsync(libraryTab);
+            await library.ImportSongsAsync();
+        };
 
         var drawer = new ScrollView { Content = menu };
         drawer.SafeAreaEdges = SafeAreaEdges.All;
@@ -48,9 +60,6 @@ public partial class AppShell : Shell
         Items.Add(main);
         Navigated += (_, _) => UpdateMenuSelection();
         UpdateMenuSelection();
-
-        void AddPendingTab(string route, string title, string icon, string description) =>
-            AddTab(menu, route, title, icon, description, () => CreatePendingPage(title, playback, () => SelectTabAsync(playbackTab)));
     }
 
     private Tab AddTab(VerticalStackLayout menu, string route, string title, string icon, string description,
@@ -120,30 +129,5 @@ public partial class AppShell : Shell
         row.Children.Add(content);
         row.Children.Add(action);
         return row;
-    }
-
-    private static ContentPage CreatePendingPage(string heading, Platforms.Android.AndroidPlayback playback, Func<Task> openPlayback)
-    {
-        var title = new Label { Text = heading, TextColor = Primary, FontSize = 26, FontAttributes = FontAttributes.Bold };
-        SemanticProperties.SetHeadingLevel(title, SemanticHeadingLevel.Level1);
-        var mini = new MiniPlayer();
-        mini.Connect(playback);
-        mini.OpenRequested += async (_, _) => await openPlayback();
-        var layout = new Grid
-        {
-            Padding = new Thickness(16, 8), RowSpacing = 14,
-            RowDefinitions = [new(GridLength.Auto), new(GridLength.Auto), new(GridLength.Star), new(GridLength.Auto)]
-        };
-        layout.Add(new TonicHeader());
-        layout.Add(title, 0, 1);
-        layout.Add(new Label { Text = "Disponible próximamente.", TextColor = Accent, FontSize = 15 }, 0, 2);
-        layout.Add(mini, 0, 3);
-        return new ContentPage
-        {
-            Title = heading,
-            BackgroundColor = Color.FromArgb("#050D10"),
-            SafeAreaEdges = SafeAreaEdges.All,
-            Content = layout
-        };
     }
 }

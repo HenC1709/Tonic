@@ -65,15 +65,15 @@
                             </Grid.Triggers>
                             <BoxView Color="#25E8A4" IsVisible="{Binding IsActive}" Margin="0,2" />
                             <Label Grid.Column="1" Text="{Binding Text}" InputTransparent="True"
-                                   TextColor="#6D8987" FontSize="22" Scale="0.80" AnchorX="0" FontAttributes="Bold"
+                                   TextColor="{DynamicResource DistantVerse}" FontSize="17" AnchorX="0" FontAttributes="Bold"
                                    VerticalOptions="Center" Margin="0,5" LineBreakMode="WordWrap">
                                 <Label.Triggers>
                                     <DataTrigger TargetType="Label" Binding="{Binding Emphasis}" Value="{x:Static lyrics:LyricEmphasis.Nearby}">
-                                        <Setter Property="TextColor" Value="#86A19D" />
+                                        <Setter Property="TextColor" Value="{DynamicResource NearbyVerse}" />
                                     </DataTrigger>
                                     <DataTrigger TargetType="Label" Binding="{Binding IsActive}" Value="True">
                                         <Setter Property="TextColor" Value="#F2F8F7" />
-                                        <Setter Property="Scale" Value="1" />
+                                        <Setter Property="FontSize" Value="23" />
                                     </DataTrigger>
                                 </Label.Triggers>
                             </Label>
@@ -84,7 +84,7 @@
                 </CollectionView.ItemTemplate>
             </CollectionView>
             <ScrollView x:Name="PlainLyrics" IsVisible="False" HandlerChanged="StyleLyricsScrollbar">
-                <Label Text="{Binding PlainText}" TextColor="#C3D5D2" FontSize="17" LineHeight="1.4" Margin="12,4" />
+                <Label x:Name="PlainBody" TextColor="#C3D5D2" FontSize="17" LineHeight="1.4" Margin="12,4" />
             </ScrollView>
             <ScrollView x:Name="StatePanel">
                 <Border BackgroundColor="#B80B1D22" Stroke="#20483F" StrokeShape="RoundRectangle 16" Padding="14"
@@ -116,6 +116,6 @@
         </Grid>
         <Label Grid.Row="3" x:Name="ReadingHint" FontSize="11" TextColor="#789894"
                HorizontalTextAlignment="Center" Margin="0,0,0,2" IsVisible="False" />
-        <local:MiniPlayer Grid.Row="4" x:Name="MiniPlayer" ShowTrackControls="True" OpenRequested="OpenPlayback" />
+        <local:MiniPlayer Grid.Row="4" x:Name="MiniPlayer" ShowSeekBar="True" OpenRequested="OpenPlayback" />
     </Grid>
 </ContentPage>

@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8" ?>
 <ContentView xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:local="clr-namespace:MusicLayer.Presentation.Maui"
              x:Class="MusicLayer.Presentation.Maui.MiniPlayer" IsVisible="False">
     <Border BackgroundColor="#0B1D22" Stroke="#296454" StrokeShape="RoundRectangle 12" Padding="8,4">
         <Grid ColumnDefinitions="42,*,Auto" RowDefinitions="Auto,Auto,Auto" ColumnSpacing="8">
@@ -16,11 +17,12 @@
             </VerticalStackLayout>
             <Button x:Name="OpenButton" Grid.Row="1" Grid.ColumnSpan="2" Clicked="Open" BackgroundColor="Transparent" MinimumHeightRequest="44"
                     SemanticProperties.Description="Abrir reproducción" />
-            <Slider x:Name="SeekBar" Grid.Row="1" Grid.ColumnSpan="3" IsVisible="False" MinimumHeightRequest="44"
+            <Slider x:Name="SeekBar" Grid.Row="0" Grid.ColumnSpan="3" IsVisible="False" MinimumHeightRequest="44"
                     MinimumTrackColor="#25E8A4" MaximumTrackColor="#20483F" ThumbColor="#25E8A4"
                     DragStarted="StartSeek" DragCompleted="CompleteSeek" ValueChanged="SeekValueChanged"
                     SemanticProperties.Description="Posición de reproducción" />
             <HorizontalStackLayout x:Name="Controls" Grid.Row="1" Grid.Column="2" Spacing="4" VerticalOptions="Center">
+                <local:FavoriteButton x:Name="Favorite" />
                 <ImageButton x:Name="PreviousButton" Clicked="Previous" Source="circle_chevron_left.png" IsVisible="False"
                              SemanticProperties.Description="Anterior" BackgroundColor="#0B1D22" BorderColor="#20483F"
                              BorderWidth="1" WidthRequest="44" HeightRequest="44" Padding="10" CornerRadius="22" />

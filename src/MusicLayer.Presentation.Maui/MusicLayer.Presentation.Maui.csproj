@@ -6,8 +6,8 @@
     <SingleProject>true</SingleProject>
     <ApplicationTitle>Tonic</ApplicationTitle>
     <ApplicationId>com.musiclayer.tonic</ApplicationId>
-    <ApplicationDisplayVersion>1.0.12</ApplicationDisplayVersion>
-    <ApplicationVersion>13</ApplicationVersion>
+    <ApplicationDisplayVersion>1.0.14</ApplicationDisplayVersion>
+    <ApplicationVersion>15</ApplicationVersion>
     <SupportedOSPlatformVersion>33.0</SupportedOSPlatformVersion>
     <EmbedAssembliesIntoApk>true</EmbedAssembliesIntoApk>
     <UseDefaultPublishRuntimeIdentifier>false</UseDefaultPublishRuntimeIdentifier>
@@ -25,6 +25,7 @@
     <MauiImage Include="Resources\Images\play.svg" TintColor="#9AB9B5" />
     <MauiImage Include="Resources\Images\audio-lines.svg" Link="audio_lines.svg" TintColor="#9AB9B5" />
     <MauiImage Include="Resources\Images\list-music.svg" Link="list_music.svg" TintColor="#9AB9B5" />
+    <MauiImage Include="Resources\Images\volume-2.svg" Link="settings_volume.svg" TintColor="#25E8A4" />
     <MauiImage Include="Resources\Images\settings.svg" TintColor="#9AB9B5" />
     <MauiImage Include="Resources\Images\play.svg" Link="transport_play.svg" TintColor="#041410" />
     <MauiImage Include="Resources\Images\circle-pause.svg" Link="transport_pause.svg" TintColor="#041410" />

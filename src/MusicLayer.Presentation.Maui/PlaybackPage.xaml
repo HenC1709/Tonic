@@ -22,7 +22,7 @@
         <local:TonicHeader />
         <ScrollView Grid.Row="1" x:Name="PlayerPanel">
                 <VerticalStackLayout Padding="0,4,0,12">
-                    <Grid ColumnDefinitions="44,*,Auto" ColumnSpacing="8">
+                    <Grid ColumnDefinitions="44,*,Auto,Auto" ColumnSpacing="8">
                         <Button Text="⌄" Clicked="ReturnToLibrary" MinimumWidthRequest="44" MinimumHeightRequest="44"
                                 Padding="0" FontSize="22" CornerRadius="12" TextColor="#9AB9B5"
                                 BackgroundColor="#0B1D22" BorderColor="#20483F" BorderWidth="1"
@@ -33,7 +33,8 @@
                             <Label x:Name="PlaybackHeading" Grid.Column="1" Text="Reproducción" FontSize="12" FontAttributes="Bold"
                                    TextColor="#F2F8F7" VerticalOptions="Center" />
                         </Grid>
-                        <Button Grid.Column="2" Text="Letras" Clicked="OpenLyrics"
+                        <local:FavoriteButton x:Name="Favorite" Grid.Column="2" />
+                        <Button Grid.Column="3" Text="Letras" Clicked="OpenLyrics"
                                 MinimumHeightRequest="44" Padding="10,0" FontSize="12" FontAttributes="Bold"
                                 CornerRadius="22" BackgroundColor="#103832" TextColor="#25E8A4"
                                 BorderColor="#296454" BorderWidth="1" />

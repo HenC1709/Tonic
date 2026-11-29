@@ -61,6 +61,7 @@
                     <Button x:Name="SongsFilter" Text="Canciones" Clicked="SelectSection" Style="{StaticResource FilterChip}" />
                     <Button x:Name="ArtistsFilter" Text="Artistas" Clicked="SelectSection" Style="{StaticResource FilterChip}" />
                     <Button x:Name="AlbumsFilter" Text="Álbumes" Clicked="SelectSection" Style="{StaticResource FilterChip}" />
+                    <Button x:Name="FavoritesFilter" Text="Favoritas" Clicked="SelectSection" Style="{StaticResource FilterChip}" />
                     <Button x:Name="GenresFilter" Text="Géneros" Clicked="SelectSection" Style="{StaticResource FilterChip}" />
                 </HorizontalStackLayout>
             </ScrollView>

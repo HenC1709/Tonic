@@ -1,0 +1,139 @@
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:local="clr-namespace:MusicLayer.Presentation.Maui"
+             x:Class="MusicLayer.Presentation.Maui.SettingsPage"
+             Title="Ajustes" BackgroundColor="#050D10" SafeAreaEdges="All">
+    <ContentPage.Resources>
+        <Style x:Key="SettingsCard" TargetType="Border">
+            <Setter Property="BackgroundColor" Value="#0B1D22" />
+            <Setter Property="Stroke" Value="#20483F" />
+            <Setter Property="StrokeShape" Value="RoundRectangle 14" />
+            <Setter Property="Padding" Value="14,12" />
+        </Style>
+        <Style TargetType="Label">
+            <Setter Property="TextColor" Value="#F2F8F7" />
+            <Setter Property="VerticalOptions" Value="Center" />
+        </Style>
+        <Style TargetType="Button">
+            <Setter Property="BackgroundColor" Value="#103832" />
+            <Setter Property="TextColor" Value="#25E8A4" />
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="Padding" Value="8,0" />
+            <Setter Property="MinimumHeightRequest" Value="44" />
+            <Setter Property="CornerRadius" Value="10" />
+        </Style>
+        <Style TargetType="Switch"><Setter Property="OnColor" Value="#25E8A4" /></Style>
+    </ContentPage.Resources>
+    <Grid Padding="16,8" RowDefinitions="Auto,*,Auto" RowSpacing="8">
+        <local:TonicHeader ShowLibraryActions="True" SearchRequested="SearchLibrary" ImportRequested="ImportMusic" />
+        <ScrollView x:Name="SettingsScroll" Grid.Row="1">
+            <VerticalStackLayout Spacing="10" Padding="0,6">
+                <Grid ColumnDefinitions="4,*" ColumnSpacing="10">
+                    <BoxView Color="#25E8A4" CornerRadius="2" />
+                    <Label Grid.Column="1" Text="Configuración" FontSize="26" FontAttributes="Bold" SemanticProperties.HeadingLevel="Level1" />
+                </Grid>
+                <Border Style="{StaticResource SettingsCard}">
+                    <VerticalStackLayout Spacing="6">
+                        <Grid ColumnDefinitions="28,*" ColumnSpacing="8">
+                            <Image Source="folder_open.png" HeightRequest="24" />
+                            <Label Grid.Column="1" Text="Carpeta de música predeterminada" FontAttributes="Bold" />
+                        </Grid>
+                        <Label Text="Carpeta inicial del selector de música" TextColor="#9AB9B5" FontSize="12" />
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8" BackgroundColor="#061417" Padding="8,2">
+                            <Label x:Name="Folder" FontSize="13" MaxLines="2" LineBreakMode="MiddleTruncation" />
+                            <Button Grid.Column="1" Text="Cambiar…" Clicked="ChooseFolder" />
+                        </Grid>
+                        <Label x:Name="CatalogSummary" FontSize="12" TextColor="#25E8A4" />
+                    </VerticalStackLayout>
+                </Border>
+                <Border Style="{StaticResource SettingsCard}">
+                    <Grid ColumnDefinitions="28,*,Auto" ColumnSpacing="8">
+                        <Image Source="play.png" HeightRequest="24" />
+                        <VerticalStackLayout Grid.Column="1">
+                            <Label Text="Reanudar sesión" FontAttributes="Bold" />
+                            <Label Text="Recuperar la cola y la posición al abrir Tonic" FontSize="12" TextColor="#9AB9B5" />
+                        </VerticalStackLayout>
+                        <Switch x:Name="Remember" Grid.Column="2" Toggled="RememberChanged" SemanticProperties.Description="Reanudar sesión" />
+                    </Grid>
+                </Border>
+                <Border Style="{StaticResource SettingsCard}">
+                    <VerticalStackLayout>
+                        <Grid ColumnDefinitions="28,*,Auto" ColumnSpacing="8">
+                            <Image Source="settings_volume.png" HeightRequest="24" />
+                            <Label Grid.Column="1" Text="Volumen predeterminado" FontAttributes="Bold" />
+                            <Label Grid.Column="2" x:Name="Percentage" TextColor="#25E8A4" />
+                        </Grid>
+                        <Slider x:Name="Volume" Maximum="100" ValueChanged="SetVolume" MinimumHeightRequest="44"
+                                MinimumTrackColor="#25E8A4" MaximumTrackColor="#20483F" ThumbColor="#25E8A4"
+                                SemanticProperties.Description="Volumen de Tonic" />
+                    </VerticalStackLayout>
+                </Border>
+                <Border Style="{StaticResource SettingsCard}">
+                    <VerticalStackLayout Spacing="8">
+                        <Label Text="Tema de apariencia" FontAttributes="Bold" />
+                        <Grid ColumnDefinitions="*,*,*" ColumnSpacing="5">
+                            <Border Stroke="#25E8A4" StrokeShape="RoundRectangle 10" Padding="4" BackgroundColor="#103832">
+                                <Label Text="✓ Oscuro" HorizontalTextAlignment="Center" TextColor="#25E8A4"
+                                       FontSize="13" SemanticProperties.Description="Oscuro, tema actual" />
+                            </Border>
+                            <Button Grid.Column="1" Text="Claro" TextColor="#9AB9B5" BackgroundColor="#061417" Clicked="FutureTheme" />
+                            <Button Grid.Column="2" Text="Automático" TextColor="#9AB9B5" BackgroundColor="#061417" Clicked="FutureTheme" />
+                        </Grid>
+                    </VerticalStackLayout>
+                </Border>
+                <Border Style="{StaticResource SettingsCard}">
+                    <VerticalStackLayout>
+                        <Label Text="Preferencias de letras" FontAttributes="Bold" />
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8" MinimumHeightRequest="44">
+                            <Label Text="Mostrar letras en tiempo real" />
+                            <Switch x:Name="Realtime" Grid.Column="1" SemanticProperties.Description="Mostrar letras en tiempo real" Toggled="SetLyrics" />
+                        </Grid>
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8" MinimumHeightRequest="44">
+                            <Label Text="Desplazamiento automático" />
+                            <Switch x:Name="Follow" Grid.Column="1" SemanticProperties.Description="Desplazamiento automático" Toggled="SetLyrics" />
+                        </Grid>
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8" MinimumHeightRequest="44">
+                            <Label Text="Atenuar versos inactivos" />
+                            <Switch x:Name="Dim" Grid.Column="1" SemanticProperties.Description="Atenuar versos inactivos" Toggled="SetLyrics" />
+                        </Grid>
+                    </VerticalStackLayout>
+                </Border>
+                <Button Text="Vista previa de estados   →" Clicked="TogglePreview" />
+            </VerticalStackLayout>
+        </ScrollView>
+        <ScrollView x:Name="Preview" Grid.Row="1" IsVisible="False">
+            <VerticalStackLayout Spacing="10">
+                <Button Text="‹   Volver a Configuración" Clicked="TogglePreview" />
+                <Border Style="{StaticResource SettingsCard}">
+                    <VerticalStackLayout Spacing="4">
+                        <Label Text="Biblioteca" FontSize="12" TextColor="#25E8A4" />
+                        <Label Text="Tu biblioteca está vacía" FontAttributes="Bold" />
+                        <Label Text="Importá canciones para empezar tu colección." TextColor="#9AB9B5" />
+                    </VerticalStackLayout>
+                </Border>
+                <Border Style="{StaticResource SettingsCard}">
+                    <VerticalStackLayout Spacing="4">
+                        <Label Text="Letras" FontSize="12" TextColor="#25E8A4" />
+                        <Label Text="Letra no disponible" FontAttributes="Bold" />
+                        <Label Text="Podés buscarla de nuevo o añadir un archivo .lrc." TextColor="#9AB9B5" />
+                    </VerticalStackLayout>
+                </Border>
+                <Border Style="{StaticResource SettingsCard}">
+                    <VerticalStackLayout Spacing="4">
+                        <Label Text="Reproducción" FontSize="12" TextColor="#FF9D91" />
+                        <Label Text="Error de reproducción" FontAttributes="Bold" />
+                        <Label Text="No se pudo abrir la canción seleccionada." TextColor="#9AB9B5" />
+                    </VerticalStackLayout>
+                </Border>
+                <Border Style="{StaticResource SettingsCard}">
+                    <VerticalStackLayout Spacing="4">
+                        <Label Text="Biblioteca" FontSize="12" TextColor="#25E8A4" />
+                        <Label Text="Importación completada" FontAttributes="Bold" />
+                        <Label Text="Las canciones están disponibles en Biblioteca." TextColor="#9AB9B5" />
+                    </VerticalStackLayout>
+                </Border>
+            </VerticalStackLayout>
+        </ScrollView>
+        <local:MiniPlayer Grid.Row="2" x:Name="Mini" OpenRequested="OpenPlayback" />
+    </Grid>
+</ContentPage>

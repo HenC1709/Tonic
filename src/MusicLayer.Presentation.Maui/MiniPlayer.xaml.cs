@@ -26,30 +26,23 @@ public partial class MiniPlayer : ContentView
         };
     }
 
-    public bool ShowTrackControls
+    public bool ShowSeekBar
     {
-        get => PreviousButton.IsVisible;
+        get => SeekBar.IsVisible;
         set
         {
-            PreviousButton.IsVisible = NextButton.IsVisible = SeekBar.IsVisible = value;
+            SeekBar.IsVisible = value;
             Progress.IsVisible = !value;
-            Grid.SetRow(CoverFrame, value ? 0 : 1);
-            Grid.SetRow(TrackDetails, value ? 0 : 1);
-            Grid.SetRow(OpenButton, value ? 0 : 1);
-            Grid.SetRow(Controls, value ? 2 : 1);
-            Grid.SetColumn(Controls, value ? 0 : 2);
-            Grid.SetColumnSpan(Controls, value ? 3 : 1);
-            Controls.HorizontalOptions = value ? LayoutOptions.Center : LayoutOptions.End;
-            Controls.Spacing = value ? 16 : 4;
         }
     }
 
     private void Previous(object? sender, EventArgs e) => playback?.Previous();
     private void Next(object? sender, EventArgs e) => playback?.Next();
 
-    internal void Connect(AndroidPlayback player)
+    internal void Connect(AndroidPlayback player, MobilePlaylists collections)
     {
         playback = player;
+        Favorite.Connect(player, collections);
         if (IsLoaded) Subscribe();
     }
 
@@ -87,7 +80,7 @@ public partial class MiniPlayer : ContentView
     {
         int duration = playback?.Duration ?? 0;
         double progress = duration > 0 ? Math.Clamp((double)playback!.Position / duration, 0, 1) : 0;
-        if (!ShowTrackControls)
+        if (!ShowSeekBar)
         {
             Progress.Progress = progress;
             return;

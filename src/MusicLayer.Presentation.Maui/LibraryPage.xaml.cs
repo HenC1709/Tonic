@@ -28,6 +28,7 @@ public partial class LibraryPage : ContentPage
     private static readonly string[] SortValues = ["Título", "Artista", "Álbum", "Duración", "Orden de carpeta"];
     private readonly TagLibTrackMetadataReader metadata;
     private readonly AndroidPlayback playback;
+    private readonly MobilePlaylists collections;
     private readonly LibraryBrowser library = new();
     private readonly LibraryCatalogStore catalog = new(Path.Combine(FileSystem.AppDataDirectory, "library.json"));
     private IReadOnlyList<LibraryTrack> tracks = [];
@@ -38,12 +39,14 @@ public partial class LibraryPage : ContentPage
 
     internal event EventHandler? PlaybackRequested;
 
-    public LibraryPage(TagLibTrackMetadataReader metadata, AndroidPlayback playback)
+    public LibraryPage(TagLibTrackMetadataReader metadata, AndroidPlayback playback, MobilePlaylists collections)
     {
         InitializeComponent();
         this.metadata = metadata;
         this.playback = playback;
-        MiniPlayer.Connect(playback);
+        this.collections = collections;
+        collections.Load();
+        MiniPlayer.Connect(playback, collections);
         SortPicker.ItemsSource = new[] { "Título", "Artista", "Álbum", "Duración", "Importación" };
         SortPicker.SelectedIndex = 0;
         UpdateFilters();
@@ -52,6 +55,8 @@ public partial class LibraryPage : ContentPage
     protected override void OnAppearing()
     {
         base.OnAppearing();
+        collections.Changed += UpdateFavorites;
+        UpdateFavorites(this, EventArgs.Empty);
         playback.Changed += UpdatePlayback;
         UpdatePlayback(this, EventArgs.Empty);
         _ = catalogLoad ??= RestoreCatalogAsync();
@@ -59,6 +64,7 @@ public partial class LibraryPage : ContentPage
 
     protected override void OnDisappearing()
     {
+        collections.Changed -= UpdateFavorites;
         playback.Changed -= UpdatePlayback;
         base.OnDisappearing();
     }
@@ -72,6 +78,7 @@ public partial class LibraryPage : ContentPage
             var saved = await Task.Run(async () => CreateTracks(await catalog.LoadAsync()));
             ReplaceTracks(saved);
             catalogAvailable = true;
+            playback.RestoreSession(saved, AudioDocuments.ReadPermissions());
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or JsonException)
         {
@@ -178,24 +185,32 @@ public partial class LibraryPage : ContentPage
 
     private static LibraryTrack[] CreateTracks(IReadOnlyList<LibraryCatalogTrack> source)
     {
-        var tracks = source.Select((item, index) =>
-        {
-            // Song derives its display name and format from a path. This catalog key does not point to audio.
-            string key = Path.Combine(FileSystem.AppDataDirectory, "catalog", index.ToString(), Path.GetFileName(item.FileName));
-            return new LibraryTrack(new SongRow(new Song(key, item.Metadata), index), CoverThumbnail.GetPath(item.CoverFileName), item.ContentUri);
-        }).ToArray();
+        var tracks = source.Select(CreateTrack).ToArray();
         foreach (var path in tracks.Select(t => t.ArtworkPath).OfType<string>().Distinct().Take(LibraryCoverCache.Capacity))
             LibraryCoverCache.Load(path);
         return tracks;
+    }
+
+    internal static LibraryTrack CreateTrack(LibraryCatalogTrack item, int index)
+    {
+        string key = Path.Combine(FileSystem.AppDataDirectory, "catalog", index.ToString(), Path.GetFileName(item.FileName));
+        return new LibraryTrack(new SongRow(new Song(key, item.Metadata), index), CoverThumbnail.GetPath(item.CoverFileName), item.ContentUri);
     }
 
     private void ReplaceTracks(IReadOnlyList<LibraryTrack> updated)
     {
         tracks = updated;
         library.ReplaceRows(tracks.Select(track => track.Row).ToArray());
+        collections.SetCatalog(tracks);
         UpdateFilters();
         if (!string.IsNullOrEmpty(Search.Text)) Search.Text = "";
         else RefreshResults();
+    }
+
+    private void UpdateFavorites(object? sender, EventArgs e)
+    {
+        foreach (var track in tracks) track.Row.IsFavorite = collections.IsFavorite(track.ContentUri);
+        if (library.Section == "Favoritas") RefreshResults();
     }
 
     private void SetControlsEnabled(bool enabled)
@@ -237,7 +252,7 @@ public partial class LibraryPage : ContentPage
 
     private void UpdateFilters()
     {
-        foreach (var button in new[] { SongsFilter, ArtistsFilter, AlbumsFilter, GenresFilter })
+        foreach (var button in new[] { SongsFilter, ArtistsFilter, AlbumsFilter, GenresFilter, FavoritesFilter })
         {
             bool selected = button.Text == library.Section;
             button.BackgroundColor = Color.FromArgb(selected ? "#25E8A4" : "#0B1D22");

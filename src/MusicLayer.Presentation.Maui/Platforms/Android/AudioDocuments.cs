@@ -9,6 +9,10 @@ internal static class AudioDocuments
 {
     private static ContentResolver Resolver => global::Android.App.Application.Context.ContentResolver!;
 
+    internal static HashSet<string> ReadPermissions() =>
+        (Resolver.PersistedUriPermissions ?? []).Where(p => p.IsReadPermission)
+            .Select(p => p.Uri?.ToString()).OfType<string>().ToHashSet(StringComparer.Ordinal);
+
     internal static string GetName(Uri uri)
     {
         using var row = Resolver.Query(uri, [IOpenableColumns.DisplayName], null, null, null);

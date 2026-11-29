@@ -25,7 +25,10 @@ public static class MauiProgram
         builder.Services.AddSingleton<LoadTrackLyrics>();
         builder.Services.AddTransient<LyricsPage>();
         builder.Services.AddTransient<PlaybackPage>();
+        builder.Services.AddSingleton<MobilePlaylists>();
+        builder.Services.AddTransient<PlaylistsPage>();
         builder.Services.AddTransient<LibraryPage>();
+        builder.Services.AddTransient<SettingsPage>();
         builder.Services.AddTransient<AppShell>();
         return builder.Build();
     }
@@ -64,6 +67,10 @@ public sealed class App : Microsoft.Maui.Controls.Application
         };
     }
 
-    protected override Window CreateWindow(IActivationState? activationState) =>
-        new(services.GetRequiredService<AppShell>());
+    protected override Window CreateWindow(IActivationState? activationState)
+    {
+        var window = new Window(services.GetRequiredService<AppShell>());
+        window.Stopped += (_, _) => services.GetRequiredService<AndroidPlayback>().Checkpoint();
+        return window;
+    }
 }
