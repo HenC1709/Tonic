@@ -49,6 +49,7 @@ public sealed class FavoriteButton : Button
         bool marked = collections?.IsFavorite(uri) == true;
         IsEnabled = uri is not null && collections?.Error is null;
         Text = marked ? "♥" : "♡";
+        TextColor = Color.FromArgb(marked ? "#25E8A4" : "#8BA8A5");
         SemanticProperties.SetDescription(this, marked ? "Quitar de favoritas" : "Añadir a favoritas");
     }
 

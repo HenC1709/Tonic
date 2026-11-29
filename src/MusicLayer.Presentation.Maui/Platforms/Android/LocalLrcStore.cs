@@ -57,6 +57,13 @@ public sealed class LocalLrcStore : ILocalLyricsReader
         }
     }
 
+    internal void Remove(string audioKey)
+    {
+        try { File.Delete(GetPath(audioKey)); }
+        catch (IOException) { }
+        catch (UnauthorizedAccessException) { }
+    }
+
     private string GetPath(string audioKey) =>
         Path.Combine(directory, Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(audioKey))) + ".lrc");
 }

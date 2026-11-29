@@ -3,35 +3,53 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              xmlns:local="clr-namespace:MusicLayer.Presentation.Maui"
              x:Class="MusicLayer.Presentation.Maui.MiniPlayer" IsVisible="False">
-    <Border BackgroundColor="#0B1D22" Stroke="#296454" StrokeShape="RoundRectangle 12" Padding="8,4">
-        <Grid ColumnDefinitions="42,*,Auto" RowDefinitions="Auto,Auto,Auto" ColumnSpacing="8">
-            <ProgressBar x:Name="Progress" Grid.ColumnSpan="3" HeightRequest="2" Margin="0,0,0,4"
-                         ProgressColor="#25E8A4" BackgroundColor="#20483F" />
-            <Border x:Name="CoverFrame" Grid.Row="1" StrokeThickness="0" StrokeShape="RoundRectangle 8"
-                    WidthRequest="42" HeightRequest="42" BackgroundColor="#103832">
-                <Image x:Name="Cover" Aspect="AspectFill" />
-            </Border>
-            <VerticalStackLayout x:Name="TrackDetails" Grid.Row="1" Grid.Column="1" VerticalOptions="Center" InputTransparent="True">
-                <Label x:Name="TrackTitle" TextColor="#F2F8F7" FontAttributes="Bold" MaxLines="1" LineBreakMode="TailTruncation" />
-                <Label x:Name="Credits" TextColor="#9AB9B5" FontSize="12" MaxLines="1" LineBreakMode="TailTruncation" />
-            </VerticalStackLayout>
-            <Button x:Name="OpenButton" Grid.Row="1" Grid.ColumnSpan="2" Clicked="Open" BackgroundColor="Transparent" MinimumHeightRequest="44"
-                    SemanticProperties.Description="Abrir reproducción" />
-            <Slider x:Name="SeekBar" Grid.Row="0" Grid.ColumnSpan="3" IsVisible="False" MinimumHeightRequest="44"
+    <Border BackgroundColor="#CC0B1D22" Stroke="#4525E8A4" StrokeThickness="1"
+            StrokeShape="RoundRectangle 16" Padding="0">
+        <Grid RowDefinitions="Auto,Auto">
+            <ProgressBar x:Name="Progress" HeightRequest="3" Margin="0"
+                         ProgressColor="#25E8A4" BackgroundColor="#2E52706D" />
+            <Slider x:Name="SeekBar" IsVisible="False" MinimumHeightRequest="44" Margin="10,2,10,0"
                     MinimumTrackColor="#25E8A4" MaximumTrackColor="#20483F" ThumbColor="#25E8A4"
                     DragStarted="StartSeek" DragCompleted="CompleteSeek" ValueChanged="SeekValueChanged"
                     SemanticProperties.Description="Posición de reproducción" />
-            <HorizontalStackLayout x:Name="Controls" Grid.Row="1" Grid.Column="2" Spacing="4" VerticalOptions="Center">
-                <local:FavoriteButton x:Name="Favorite" />
-                <ImageButton x:Name="PreviousButton" Clicked="Previous" Source="circle_chevron_left.png" IsVisible="False"
-                             SemanticProperties.Description="Anterior" BackgroundColor="#0B1D22" BorderColor="#20483F"
-                             BorderWidth="1" WidthRequest="44" HeightRequest="44" Padding="10" CornerRadius="22" />
-                <ImageButton x:Name="ToggleButton" Clicked="Toggle" BackgroundColor="#25E8A4"
-                         WidthRequest="44" HeightRequest="44" Padding="11" CornerRadius="22" />
-                <ImageButton x:Name="NextButton" Clicked="Next" Source="circle_chevron_right.png" IsVisible="False"
-                             SemanticProperties.Description="Siguiente" BackgroundColor="#0B1D22" BorderColor="#20483F"
-                             BorderWidth="1" WidthRequest="44" HeightRequest="44" Padding="10" CornerRadius="22" />
-            </HorizontalStackLayout>
+            <Grid Grid.Row="1" ColumnDefinitions="40,*,Auto" ColumnSpacing="10" Padding="10,7">
+                <Border x:Name="CoverFrame" StrokeThickness="1" Stroke="#2625E8A4"
+                        StrokeShape="RoundRectangle 10" WidthRequest="40" HeightRequest="40"
+                        VerticalOptions="Center" BackgroundColor="#081A1F">
+                    <Image x:Name="Cover" Aspect="AspectFill" />
+                </Border>
+                <VerticalStackLayout x:Name="TrackDetails" Grid.Column="1" Spacing="1"
+                                     VerticalOptions="Center" InputTransparent="True">
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6" HorizontalOptions="Start">
+                        <Label x:Name="TrackTitle" TextColor="#F2F8F7" FontSize="13" FontAttributes="Bold"
+                               MaxLines="1" LineBreakMode="TailTruncation" VerticalOptions="Center" />
+                        <Border x:Name="FormatBadge" Grid.Column="1" IsVisible="False" StrokeThickness="0"
+                                BackgroundColor="#2425E8A4" StrokeShape="RoundRectangle 4" Padding="5,1"
+                                VerticalOptions="Center">
+                            <Label x:Name="FormatLabel" TextColor="#25E8A4" FontSize="9" FontAttributes="Bold" />
+                        </Border>
+                    </Grid>
+                    <Label x:Name="Credits" TextColor="#8BA8A5" FontSize="11" MaxLines="1"
+                           LineBreakMode="TailTruncation" />
+                </VerticalStackLayout>
+                <Button x:Name="OpenButton" Grid.ColumnSpan="2" Clicked="Open" BackgroundColor="Transparent"
+                        MinimumHeightRequest="44" SemanticProperties.Description="Abrir reproducción" />
+                <HorizontalStackLayout x:Name="Controls" Grid.Column="2" Spacing="2" VerticalOptions="Center">
+                    <local:FavoriteButton x:Name="Favorite" BackgroundColor="Transparent" />
+                    <ImageButton x:Name="PreviousButton" Clicked="Previous" Source="circle_chevron_left.png" IsVisible="False"
+                                 SemanticProperties.Description="Anterior" BackgroundColor="#0B1D22" BorderColor="#20483F"
+                                 BorderWidth="1" WidthRequest="44" HeightRequest="44" Padding="10" CornerRadius="22" />
+                    <ImageButton x:Name="ToggleButton" Clicked="Toggle" BackgroundColor="#25E8A4"
+                                 WidthRequest="44" HeightRequest="44" Padding="11" CornerRadius="22">
+                        <ImageButton.Shadow>
+                            <Shadow Brush="#25E8A4" Offset="0,0" Radius="10" Opacity="0.4" />
+                        </ImageButton.Shadow>
+                    </ImageButton>
+                    <ImageButton x:Name="NextButton" Clicked="Next" Source="circle_chevron_right.png" IsVisible="False"
+                                 SemanticProperties.Description="Siguiente" BackgroundColor="#0B1D22" BorderColor="#20483F"
+                                 BorderWidth="1" WidthRequest="44" HeightRequest="44" Padding="10" CornerRadius="22" />
+                </HorizontalStackLayout>
+            </Grid>
         </Grid>
     </Border>
 </ContentView>

@@ -74,6 +74,7 @@ public partial class PlaybackPage : ContentPage
         }
         if (!ReferenceEquals(QueueList.Items, playback.Queue)) QueueList.Items = playback.Queue;
         QueueList.ActiveTrack = track;
+        QueueList.IsPlaying = playback.IsPlaying;
         if (playback.Queue.Count == 0) QueuePanel.IsVisible = false;
         UpdateQueueButton();
         Transport.IsEnabled = track is not null;

@@ -64,6 +64,8 @@ public partial class MiniPlayer : ContentView
             Cover.Source = track?.ArtworkPath ?? "sixteenth_notes.png";
             TrackTitle.Text = track?.Title;
             Credits.Text = track?.Credits;
+            FormatLabel.Text = track?.Format;
+            FormatBadge.IsVisible = !string.IsNullOrWhiteSpace(track?.Format);
         }
         bool playing = playback?.CanPause == true;
         ToggleButton.Source = playing ? "transport_pause.png" : "transport_play.png";

@@ -64,7 +64,7 @@ internal static class LibraryCoverCache
 
         using var paint = new Paint(PaintFlags.AntiAlias | PaintFlags.FilterBitmap);
         paint.SetShader(shader);
-        float radius = size * (6f / 44f);
+        float radius = size * (10f / 44f);
         using var bounds = new RectF(0, 0, size, size);
         canvas.DrawRoundRect(bounds, radius, radius, paint);
         output.PrepareToDraw();

@@ -5,17 +5,17 @@
              x:Class="MusicLayer.Presentation.Maui.LibraryPage"
              BackgroundColor="#050D10" Title="Biblioteca" SafeAreaEdges="All">
     <ContentPage.Resources>
-        <Color x:Key="Surface">#0B1D22</Color>
-        <Color x:Key="Outline">#20483F</Color>
+        <Color x:Key="Surface">#B80B1D22</Color>
+        <Color x:Key="Outline">#292DE2A8</Color>
         <Color x:Key="Accent">#25E8A4</Color>
         <Color x:Key="PrimaryText">#F2F8F7</Color>
-        <Color x:Key="SecondaryText">#9AB9B5</Color>
+        <Color x:Key="SecondaryText">#8BA8A5</Color>
         <Style x:Key="Action" TargetType="Button">
             <Setter Property="MinimumWidthRequest" Value="44" />
             <Setter Property="MinimumHeightRequest" Value="44" />
-            <Setter Property="CornerRadius" Value="12" />
-            <Setter Property="Padding" Value="12,0" />
-            <Setter Property="FontSize" Value="14" />
+            <Setter Property="CornerRadius" Value="22" />
+            <Setter Property="Padding" Value="16,0" />
+            <Setter Property="FontSize" Value="13" />
             <Setter Property="FontAttributes" Value="Bold" />
             <Setter Property="HorizontalOptions" Value="Start" />
             <Setter Property="BackgroundColor" Value="{StaticResource Accent}" />
@@ -24,98 +24,178 @@
         <Style x:Key="FilterChip" TargetType="Button">
             <Setter Property="MinimumHeightRequest" Value="44" />
             <Setter Property="MinimumWidthRequest" Value="44" />
-            <Setter Property="Padding" Value="12,0" />
+            <Setter Property="Padding" Value="14,0" />
             <Setter Property="FontSize" Value="13" />
             <Setter Property="CornerRadius" Value="22" />
             <Setter Property="BorderWidth" Value="1" />
             <Setter Property="BorderColor" Value="{StaticResource Outline}" />
             <Setter Property="TextColor" Value="{StaticResource SecondaryText}" />
-            <Setter Property="BackgroundColor" Value="{StaticResource Surface}" />
+            <Setter Property="BackgroundColor" Value="#C40B1D22" />
         </Style>
     </ContentPage.Resources>
 
-    <Grid RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,*,Auto" Padding="16,8,16,8" RowSpacing="8">
-        <local:TonicHeader x:Name="Header" ShowLibraryActions="True"
-                           SearchRequested="ToggleSearch" ImportRequested="ChooseSongs" />
-        <Border Grid.Row="1" x:Name="SearchPanel" IsVisible="False"
-                BackgroundColor="{StaticResource Surface}" Stroke="{StaticResource Outline}"
-                StrokeShape="RoundRectangle 12" Padding="10,0">
-            <Entry x:Name="Search" TextChanged="SearchChanged" ReturnType="Search"
-                   MinimumWidthRequest="44" MinimumHeightRequest="44" FontSize="15"
-                   Placeholder="Buscar título, artista o álbum" TextColor="{StaticResource PrimaryText}"
-                   PlaceholderColor="{StaticResource SecondaryText}" />
-        </Border>
+    <Grid>
+        <Grid.Background>
+            <LinearGradientBrush StartPoint="0.5,0" EndPoint="0.5,1">
+                <GradientStop Color="#061013" Offset="0" />
+                <GradientStop Color="#050D10" Offset="0.48" />
+                <GradientStop Color="#071418" Offset="1" />
+            </LinearGradientBrush>
+        </Grid.Background>
 
-        <Grid Grid.Row="2" ColumnDefinitions="4,*" ColumnSpacing="12" Margin="0,4,0,2">
-            <Border StrokeThickness="0" StrokeShape="RoundRectangle 2" BackgroundColor="{StaticResource Accent}" />
-            <VerticalStackLayout Grid.Column="1" Spacing="3">
-                <Label Text="Tu biblioteca" FontSize="26" FontAttributes="Bold"
-                       TextColor="{StaticResource PrimaryText}" SemanticProperties.HeadingLevel="Level1" />
-                <Label x:Name="LibrarySummary" FontSize="13" TextColor="{StaticResource SecondaryText}" />
-            </VerticalStackLayout>
+        <!-- Atmospheric emerald/teal aurora layers matching Biblioteca_MAUI.png -->
+        <Grid InputTransparent="True">
+            <Grid.Background>
+                <RadialGradientBrush Center="0.92,0.06" Radius="0.72">
+                    <GradientStop Color="#361FE5A1" Offset="0" />
+                    <GradientStop Color="#1A145E54" Offset="0.48" />
+                    <GradientStop Color="#00050D10" Offset="1" />
+                </RadialGradientBrush>
+            </Grid.Background>
+        </Grid>
+        <Grid InputTransparent="True">
+            <Grid.Background>
+                <RadialGradientBrush Center="0.02,0.44" Radius="0.62">
+                    <GradientStop Color="#400D3B38" Offset="0" />
+                    <GradientStop Color="#14145E54" Offset="0.5" />
+                    <GradientStop Color="#00050D10" Offset="1" />
+                </RadialGradientBrush>
+            </Grid.Background>
+        </Grid>
+        <Grid InputTransparent="True">
+            <Grid.Background>
+                <RadialGradientBrush Center="0.86,0.88" Radius="0.66">
+                    <GradientStop Color="#2825E8A4" Offset="0" />
+                    <GradientStop Color="#1C0D3B38" Offset="0.54" />
+                    <GradientStop Color="#00050D10" Offset="1" />
+                </RadialGradientBrush>
+            </Grid.Background>
         </Grid>
 
-        <VerticalStackLayout Grid.Row="3" x:Name="LibraryTools" IsVisible="False" Spacing="8">
-            <ScrollView Orientation="Horizontal" HorizontalScrollBarVisibility="Never">
-                <HorizontalStackLayout Spacing="6">
-                    <Button x:Name="SongsFilter" Text="Canciones" Clicked="SelectSection" Style="{StaticResource FilterChip}" />
-                    <Button x:Name="ArtistsFilter" Text="Artistas" Clicked="SelectSection" Style="{StaticResource FilterChip}" />
-                    <Button x:Name="AlbumsFilter" Text="Álbumes" Clicked="SelectSection" Style="{StaticResource FilterChip}" />
-                    <Button x:Name="FavoritesFilter" Text="Favoritas" Clicked="SelectSection" Style="{StaticResource FilterChip}" />
-                    <Button x:Name="GenresFilter" Text="Géneros" Clicked="SelectSection" Style="{StaticResource FilterChip}" />
-                </HorizontalStackLayout>
-            </ScrollView>
-            <Border x:Name="GroupBox" IsVisible="False" Stroke="{StaticResource Outline}" StrokeShape="RoundRectangle 10"
-                    BackgroundColor="{StaticResource Surface}" Padding="8,0">
-                <Picker x:Name="GroupPicker" MinimumHeightRequest="44" TextColor="{StaticResource PrimaryText}"
-                        TitleColor="{StaticResource SecondaryText}" SelectedIndexChanged="SelectGroup"
-                        SemanticProperties.Description="Seleccionar grupo" />
-            </Border>
-            <Grid ColumnDefinitions="Auto,44,*" ColumnSpacing="6">
-                <Button x:Name="PlayAllButton" Text="Reproducir todo" ImageSource="play.png" ContentLayout="Left,4"
-                        Clicked="PlayAll" Style="{StaticResource Action}" Padding="8,0" FontSize="12"
-                        BackgroundColor="#103832" TextColor="{StaticResource PrimaryText}" BorderWidth="1" BorderColor="#296454" />
-                <ImageButton Grid.Column="1" x:Name="ShuffleButton" Source="shuffle.png" Clicked="ToggleShuffle"
-                             WidthRequest="44" HeightRequest="44" Padding="10" CornerRadius="10"
-                             BorderWidth="1" BorderColor="{StaticResource Outline}" BackgroundColor="{StaticResource Surface}" />
-                <Border Grid.Column="2" Stroke="{StaticResource Outline}" StrokeShape="RoundRectangle 10"
-                        BackgroundColor="{StaticResource Surface}" Padding="6,0">
-                    <Picker x:Name="SortPicker" MinimumHeightRequest="44" TextColor="{StaticResource SecondaryText}"
-                            TitleColor="{StaticResource SecondaryText}" FontSize="12" SelectedIndexChanged="SelectSort"
-                            SemanticProperties.Description="Orden de la biblioteca" />
-                </Border>
-            </Grid>
-        </VerticalStackLayout>
+        <Grid RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,*,Auto" Padding="16,8,16,8" RowSpacing="8">
+            <local:TonicHeader x:Name="Header" ShowLibraryActions="True"
+                               SearchRequested="ToggleSearch" ImportRequested="ChooseSongs" />
 
-        <Border Grid.Row="4" x:Name="StateCard" IsVisible="False" Padding="14"
-                BackgroundColor="{StaticResource Surface}" Stroke="{StaticResource Outline}"
-                StrokeShape="RoundRectangle 16">
-            <Grid ColumnDefinitions="36,*" ColumnSpacing="12">
-                <Border WidthRequest="36" HeightRequest="36" VerticalOptions="Start"
-                        Stroke="{StaticResource Outline}" StrokeShape="RoundRectangle 10" BackgroundColor="#103832">
-                    <Grid>
-                        <Image x:Name="StateIcon" Source="folder_open.png" WidthRequest="20" HeightRequest="20" />
-                        <ActivityIndicator x:Name="ImportProgress" IsVisible="False"
-                                           Color="{StaticResource Accent}" WidthRequest="23" HeightRequest="23" />
-                    </Grid>
+            <!-- Collapsible live search bar -->
+            <Border Grid.Row="1" x:Name="SearchPanel" IsVisible="False"
+                    BackgroundColor="#C40B1D22" Stroke="#5925E8A4" StrokeThickness="1"
+                    StrokeShape="RoundRectangle 14" Padding="12,0,2,0">
+                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
+                    <Image Source="search.png" WidthRequest="16" HeightRequest="16" VerticalOptions="Center" />
+                    <Entry Grid.Column="1" x:Name="Search" TextChanged="SearchChanged" ReturnType="Search"
+                           MinimumWidthRequest="44" MinimumHeightRequest="44" FontSize="14"
+                           Placeholder="Buscar en tu biblioteca..." TextColor="{StaticResource PrimaryText}"
+                           PlaceholderColor="#52706D" VerticalOptions="Center" />
+                    <Button Grid.Column="2" x:Name="DismissSearch" Text="✕" Clicked="CloseSearch"
+                            WidthRequest="44" HeightRequest="44" Padding="0" FontSize="14"
+                            BackgroundColor="Transparent" TextColor="{StaticResource SecondaryText}"
+                            SemanticProperties.Description="Cerrar búsqueda" />
+                </Grid>
+            </Border>
+
+            <!-- Section heading with glowing emerald bar -->
+            <Grid Grid.Row="2" ColumnDefinitions="4,*" ColumnSpacing="12" Margin="0,4,0,2">
+                <Border StrokeThickness="0" StrokeShape="RoundRectangle 2" BackgroundColor="{StaticResource Accent}"
+                        Margin="0,2">
+                    <Border.Shadow>
+                        <Shadow Brush="#25E8A4" Offset="0,0" Radius="10" Opacity="0.6" />
+                    </Border.Shadow>
                 </Border>
-                <VerticalStackLayout Grid.Column="1" Spacing="6">
-                    <Label x:Name="StateTitle" FontSize="16" FontAttributes="Bold"
-                           TextColor="{StaticResource PrimaryText}" SemanticProperties.HeadingLevel="Level2" />
-                    <Label x:Name="StateMessage" FontSize="14" TextColor="{StaticResource SecondaryText}" />
-                    <Button x:Name="RetryImport" Style="{StaticResource Action}" Clicked="ChooseSongs" IsVisible="False" />
-                    <Button x:Name="ClearSearch" Style="{StaticResource Action}" Text="Limpiar búsqueda"
-                            Clicked="ClearQuery" IsVisible="False" />
+                <VerticalStackLayout Grid.Column="1" Spacing="2">
+                    <Label Text="Tu biblioteca" FontSize="25" FontAttributes="Bold"
+                           TextColor="{StaticResource PrimaryText}" SemanticProperties.HeadingLevel="Level1" />
+                    <Label x:Name="LibrarySummary" FontSize="12" TextColor="{StaticResource SecondaryText}" />
                 </VerticalStackLayout>
             </Grid>
-        </Border>
 
-        <Label Grid.Row="5" x:Name="ResultCount" IsVisible="False"
-               FontSize="13" TextColor="{StaticResource SecondaryText}" />
+            <!-- Filter chips, optional group selector, and playback/sort actions -->
+            <VerticalStackLayout Grid.Row="3" x:Name="LibraryTools" IsVisible="False" Spacing="8">
+                <ScrollView Orientation="Horizontal" HorizontalScrollBarVisibility="Never">
+                    <HorizontalStackLayout Spacing="7" Padding="0,2">
+                        <Button x:Name="SongsFilter" Text="Canciones" Clicked="SelectSection" Style="{StaticResource FilterChip}" />
+                        <Button x:Name="ArtistsFilter" Text="Artistas" Clicked="SelectSection" Style="{StaticResource FilterChip}" />
+                        <Button x:Name="AlbumsFilter" Text="Álbumes" Clicked="SelectSection" Style="{StaticResource FilterChip}" />
+                        <Button x:Name="GenresFilter" Text="Géneros" Clicked="SelectSection" Style="{StaticResource FilterChip}" />
+                        <Button x:Name="FavoritesFilter" Text="Favoritas" Clicked="SelectSection" Style="{StaticResource FilterChip}" />
+                    </HorizontalStackLayout>
+                </ScrollView>
 
-        <Grid Grid.Row="6" IsClippedToBounds="True">
-            <local:LibraryTrackList x:Name="TrackList" TrackTapped="PlayTrack" />
+                <Button x:Name="GroupButton" IsVisible="False" Clicked="ChooseGroup"
+                        MinimumHeightRequest="44" CornerRadius="12" Padding="14,0" FontSize="13"
+                        HorizontalOptions="Fill" BackgroundColor="{StaticResource Surface}"
+                        TextColor="{StaticResource PrimaryText}" BorderColor="{StaticResource Outline}" BorderWidth="1"
+                        SemanticProperties.Description="Seleccionar grupo" />
+
+                <Grid ColumnDefinitions="Auto,44,*" ColumnSpacing="8">
+                    <Grid>
+                        <Border x:Name="PlayAllFrame" BackgroundColor="#0D3B38" Stroke="#5925E8A4" StrokeThickness="1"
+                                StrokeShape="RoundRectangle 12" Padding="14,0" MinimumHeightRequest="44"
+                                InputTransparent="True">
+                            <HorizontalStackLayout Spacing="7" VerticalOptions="Center">
+                                <Label Text="▶" FontSize="12" TextColor="{StaticResource Accent}" VerticalOptions="Center" />
+                                <Label Text="Reproducir todo" FontSize="12.5" FontAttributes="Bold"
+                                       TextColor="{StaticResource PrimaryText}" VerticalOptions="Center" />
+                            </HorizontalStackLayout>
+                        </Border>
+                        <Button x:Name="PlayAllButton" Clicked="PlayAll" BackgroundColor="Transparent"
+                                MinimumWidthRequest="44" MinimumHeightRequest="44" Padding="0"
+                                SemanticProperties.Description="Reproducir todo" />
+                    </Grid>
+                    <ImageButton Grid.Column="1" x:Name="ShuffleButton" Source="shuffle.png" Clicked="ToggleShuffle"
+                                 WidthRequest="44" HeightRequest="44" Padding="11" CornerRadius="12"
+                                 BorderWidth="1" BorderColor="{StaticResource Outline}"
+                                 BackgroundColor="{StaticResource Surface}" />
+                    <Button Grid.Column="2" x:Name="SortButton" Clicked="ChooseSort" HorizontalOptions="End"
+                            MinimumWidthRequest="44" MinimumHeightRequest="44" CornerRadius="12" Padding="12,0"
+                            FontSize="12" TextColor="{StaticResource SecondaryText}"
+                            BackgroundColor="{StaticResource Surface}" BorderColor="{StaticResource Outline}"
+                            BorderWidth="1" SemanticProperties.Description="Ordenar biblioteca" />
+                </Grid>
+            </VerticalStackLayout>
+
+            <!-- Glassmorphic empty / loading / error state card matching EstadosYMensajes_MAUI.png -->
+            <Border Grid.Row="4" x:Name="StateCard" IsVisible="False" Padding="16"
+                    BackgroundColor="{StaticResource Surface}" Stroke="{StaticResource Outline}" StrokeThickness="1"
+                    StrokeShape="RoundRectangle 18">
+                <Grid ColumnDefinitions="44,*" ColumnSpacing="14">
+                    <Border x:Name="StateIconFrame" WidthRequest="44" HeightRequest="44" VerticalOptions="Start"
+                            Stroke="#4D25E8A4" StrokeThickness="1" StrokeShape="RoundRectangle 13"
+                            BackgroundColor="#0D3B38">
+                        <Grid>
+                            <Image x:Name="StateIcon" Source="folder_open.png" WidthRequest="22" HeightRequest="22" />
+                            <ActivityIndicator x:Name="ImportProgress" IsVisible="False"
+                                               Color="{StaticResource Accent}" WidthRequest="22" HeightRequest="22" />
+                        </Grid>
+                    </Border>
+                    <VerticalStackLayout Grid.Column="1" Spacing="6">
+                        <Border HorizontalOptions="Start" BackgroundColor="#081A1F" Stroke="{StaticResource Outline}"
+                                StrokeThickness="1" StrokeShape="RoundRectangle 5" Padding="7,2">
+                            <Label Text="BIBLIOTECA" FontSize="9.5" FontAttributes="Bold"
+                                   TextColor="{StaticResource SecondaryText}" CharacterSpacing="0.8" />
+                        </Border>
+                        <Label x:Name="StateTitle" FontSize="17" FontAttributes="Bold"
+                               TextColor="{StaticResource PrimaryText}" SemanticProperties.HeadingLevel="Level2" />
+                        <Label x:Name="StateMessage" FontSize="13" TextColor="{StaticResource SecondaryText}"
+                               LineHeight="1.35" />
+                        <Button x:Name="RetryImport" Style="{StaticResource Action}" Clicked="ChooseSongs"
+                                IsVisible="False" Margin="0,4,0,0" />
+                        <Button x:Name="ClearSearch" Style="{StaticResource Action}" Text="Limpiar búsqueda"
+                                Clicked="ClearQuery" IsVisible="False" Margin="0,4,0,0" />
+                    </VerticalStackLayout>
+                </Grid>
+            </Border>
+
+            <Label Grid.Row="5" x:Name="ResultCount" IsVisible="False"
+                   FontSize="12" TextColor="{StaticResource SecondaryText}" Margin="2,0" />
+
+            <!-- Native RecyclerView track list -->
+            <Grid Grid.Row="6">
+                <local:LibraryTrackList x:Name="TrackList" ShowRowActions="True"
+                                        TrackTapped="PlayTrack" FavoriteTapped="ToggleTrackFavorite"
+                                        OptionsTapped="OpenTrackOptions" />
+            </Grid>
+
+            <local:MiniPlayer Grid.Row="7" x:Name="MiniPlayer" OpenRequested="OpenPlayback" />
         </Grid>
-        <local:MiniPlayer Grid.Row="7" x:Name="MiniPlayer" OpenRequested="OpenPlayback" />
     </Grid>
 </ContentPage>

@@ -1,5 +1,4 @@
 using System.ComponentModel;
-using AndroidX.RecyclerView.Widget;
 using MusicLayer.Application.Abstractions;
 using MusicLayer.Application.UseCases.Lyrics;
 using MusicLayer.Presentation.Maui.Platforms.Android;
@@ -14,9 +13,6 @@ public partial class LyricsPage : ContentPage
     private readonly LyricsViewModel model;
     private readonly IDispatcherTimer clock;
     private LibraryTrack? displayedTrack;
-    private long followAfter;
-    private int followedIndex = -1;
-    private bool followQueued;
     private int shownSecond = -1;
     private bool importing;
     private bool realtime;
@@ -39,7 +35,7 @@ public partial class LyricsPage : ContentPage
         BindingContext = model;
         MiniPlayer.Connect(playback, collections);
         clock = Dispatcher.CreateTimer();
-        clock.Interval = TimeSpan.FromMilliseconds(180);
+        clock.Interval = TimeSpan.FromMilliseconds(160);
         clock.Tick += (_, _) => UpdateLyricsPosition();
     }
 
@@ -48,13 +44,14 @@ public partial class LyricsPage : ContentPage
         base.OnAppearing();
         realtime = MobileSettings.RealtimeLyrics;
         followLyrics = MobileSettings.FollowLyrics;
-        Resources["DistantVerse"] = Color.FromArgb(MobileSettings.DimLyrics ? "#6D8987" : "#F2F8F7");
-        Resources["NearbyVerse"] = Color.FromArgb(MobileSettings.DimLyrics ? "#86A19D" : "#F2F8F7");
+        VerseList.DimInactive = MobileSettings.DimLyrics;
+        VerseList.FollowActive = followLyrics;
         model.PropertyChanged += OnLyricsChanged;
         playback.PositionSeeked += ResetFollow;
         playback.Changed += RefreshTrack;
         SetTrack(playback.Current);
         model.IsOpen = true;
+        SyncViewState();
         UpdateLyricsPosition();
         clock.Start();
     }
@@ -66,32 +63,33 @@ public partial class LyricsPage : ContentPage
         playback.Changed -= RefreshTrack;
         model.PropertyChanged -= OnLyricsChanged;
         model.IsOpen = false;
+        ResumeFollowButton.IsVisible = false;
         base.OnDisappearing();
     }
 
     private void RefreshTrack(object? sender, EventArgs e)
     {
-        if (!ReferenceEquals(displayedTrack, playback.Current)) SetTrack(playback.Current);
+        if (!ReferenceEquals(displayedTrack, playback.Current))
+            SetTrack(playback.Current);
         UpdateLyricsPosition();
     }
 
     private void SetTrack(LibraryTrack? track)
     {
         displayedTrack = track;
-        followedIndex = shownSecond = -1;
-        followAfter = 0;
+        shownSecond = -1;
+        ResumeFollowButton.IsVisible = false;
         TrackCard.IsVisible = track is not null;
         Cover.Source = track?.ArtworkPath ?? "sixteenth_notes.png";
         TrackTitle.Text = track?.Title;
         Credits.Text = track?.Credits;
         model.ChangeTrack(track?.Row.Song, track?.ContentUri);
+        SyncViewState();
     }
 
     private void UpdateLyricsPosition()
     {
         if (displayedTrack is null) return;
-        if (VerseList.Handler?.PlatformView is RecyclerView { ScrollState: RecyclerView.ScrollStateDragging })
-            followAfter = Environment.TickCount64 + 6000;
 
         int elapsed = playback.Position;
         int duration = playback.Duration;
@@ -101,90 +99,82 @@ public partial class LyricsPage : ContentPage
             model.ObserveProgress(null);
 
         if (!VerseList.IsVisible) return;
-        int second = elapsed / 1000;
+
+        int second = Math.Max(0, elapsed / 1000);
         if (second != shownSecond)
         {
             shownSecond = second;
-            ReadingHint.Text = $"Tocá un verso para saltar en la canción ({second / 60}:{second % 60:00})";
+            ReadingHint.Text = $"Pulsa una línea para avanzar la reproducción ({second / 60}:{second % 60:00})";
         }
-
-        FollowActive();
     }
 
     private void ResetFollow(object? sender, EventArgs e)
     {
-        followAfter = 0;
-        followedIndex = -1;
-        if (VerseList.Handler?.PlatformView is RecyclerView list) list.StopScroll();
+        ResumeFollowButton.IsVisible = false;
+        if (VerseList.IsVisible)
+            VerseList.JumpToActive(immediate: false);
     }
 
-    private void FollowActive()
+    private void OnManualScrollChanged(object? sender, bool manual)
     {
-        if (followQueued || !CanFollow()) return;
-        followQueued = true;
-        Dispatcher.Dispatch(() =>
-        {
-            followQueued = false;
-            if (!CanFollow() || VerseList.Handler?.PlatformView is not RecyclerView list ||
-                list.GetLayoutManager() is not LinearLayoutManager layout) return;
-
-            int index = model.ActiveLineIndex;
-            if (index >= (list.GetAdapter()?.ItemCount ?? 0) || list.IsComputingLayout) return;
-            list.StopScroll();
-            layout.ScrollToPositionWithOffset(index, list.PaddingTop);
-            followedIndex = index;
-        });
+        ResumeFollowButton.IsVisible = manual && followLyrics && VerseList.IsVisible && model.ActiveLineIndex >= 0;
     }
 
-    private bool CanFollow() => followLyrics && model.IsOpen && VerseList.IsVisible && VerseList.Height > 0 &&
-        Environment.TickCount64 >= followAfter && model.ActiveLineIndex >= 0 && model.ActiveLineIndex != followedIndex;
-
-    private void ReadVersesManually(object? sender, ItemsViewScrolledEventArgs e)
+    private void ResumeFollow(object? sender, EventArgs e)
     {
-        if (VerseList.Handler?.PlatformView is not RecyclerView { ScrollState: RecyclerView.ScrollStateDragging }) return;
-        followAfter = Environment.TickCount64 + 6000;
-        followedIndex = -1;
+        ResumeFollowButton.IsVisible = false;
+        VerseList.JumpToActive(immediate: false);
     }
 
-    private void StyleLyricsScrollbar(object? sender, EventArgs e)
+    private async void SeekToVerse(object? sender, LyricRow row)
+    {
+        ResumeFollowButton.IsVisible = false;
+        await model.SeekToLineAsync(row);
+        UpdateLyricsPosition();
+        VerseList.JumpToActive(immediate: false);
+    }
+
+    private void StylePlainLyricsScroll(object? sender, EventArgs e)
     {
         if (sender is not VisualElement { Handler.PlatformView: global::Android.Views.View view }) return;
         float density = view.Resources?.DisplayMetrics?.Density ?? 1f;
         int width = Math.Max(1, (int)Math.Round(2 * density));
-        using var thumb = new global::Android.Graphics.Drawables.GradientDrawable();
-        thumb.SetColor(global::Android.Graphics.Color.ParseColor("#25E8A4"));
+        var thumb = new global::Android.Graphics.Drawables.GradientDrawable();
+        thumb.SetColor(global::Android.Graphics.Color.Argb(170, 37, 232, 164));
         thumb.SetSize(width, width);
         thumb.SetCornerRadius(width / 2f);
         view.VerticalScrollbarThumbDrawable = thumb;
         view.ScrollBarSize = width;
-    }
-
-    private async void SeekToVerse(object? sender, EventArgs e)
-    {
-        if (sender is not Button { BindingContext: LyricRow row }) return;
-        await model.SeekToLineAsync(row);
-        followAfter = 0;
-        followedIndex = -1;
+        view.VerticalFadingEdgeEnabled = true;
+        view.SetFadingEdgeLength((int)Math.Round(36 * density));
     }
 
     private void OnLyricsChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName == nameof(LyricsViewModel.ActiveLineIndex))
-        {
-            FollowActive();
-            return;
-        }
-        if (e.PropertyName is not (nameof(LyricsViewModel.Status) or nameof(LyricsViewModel.CanRetry))) return;
+        if (e.PropertyName is nameof(LyricsViewModel.Status) or nameof(LyricsViewModel.CanRetry) or nameof(LyricsViewModel.Rows))
+            SyncViewState();
+    }
+
+    private void SyncViewState()
+    {
         var kind = model.DocumentKind;
         bool synchronized = kind == LyricsDocumentKind.Synchronized;
         bool plain = kind == LyricsDocumentKind.Plain;
         bool loading = displayedTrack is not null && kind is null;
+
         VerseList.IsVisible = ReadingHint.IsVisible = synchronized && realtime;
+        if (!VerseList.IsVisible)
+            ResumeFollowButton.IsVisible = false;
+
         PlainLyrics.IsVisible = plain || (synchronized && !realtime);
-        PlainBody.Text = synchronized && !realtime ? string.Join("\n", model.Rows.Select(row => row.Text)) : model.PlainText;
+        PlainBody.Text = synchronized && !realtime
+            ? string.Join("\n", model.Rows.Where(row => !string.IsNullOrWhiteSpace(row.Text)).Select(row => row.Text))
+            : model.PlainText;
+
         StatePanel.IsVisible = !synchronized && !plain;
         Loading.IsVisible = Loading.IsRunning = loading;
         StateIcon.IsVisible = !loading;
+
         Mode.Text = kind switch
         {
             LyricsDocumentKind.Synchronized => realtime ? "SÍNCRONAS" : "LECTURA",
@@ -193,15 +183,19 @@ public partial class LyricsPage : ContentPage
             null => "BUSCANDO",
             _ => "SIN LETRA"
         };
-        SourceLabel.Text = model.UsesLocalFile ? "LRC local" : model.HasLyrics ? "LRCLIB" : "LRCLIB · LRC";
+
+        SourceLabel.Text = model.UsesLocalFile ? "LRC local" : "LRCLIB • LRC";
+
         StateMessage.Text = kind switch
         {
             LyricsDocumentKind.Instrumental => "Esta pista está marcada como instrumental.",
-            LyricsDocumentKind.TemporarilyUnavailable => "No se pudo consultar LRCLIB. Reintentá o añadí un archivo .lrc.",
-            LyricsDocumentKind.NotFound => "No se encontró una letra para esta canción. Podés buscarla de nuevo o añadirla manualmente.",
+            LyricsDocumentKind.TemporarilyUnavailable => "No se pudo consultar LRCLIB. Reintenta o añade un archivo .lrc.",
+            LyricsDocumentKind.NotFound => "No se encontró una letra para esta canción. Puedes buscarla en línea o añadirla manualmente.",
             _ when loading => "Buscando un archivo LRC o una coincidencia en LRCLIB.",
+            _ when displayedTrack is null => "Elige una canción en tu biblioteca para seguir la letra sincronizada aquí.",
             _ => ""
         };
+
         StateMessage.IsVisible = StateMessage.Text.Length > 0;
         Retry.IsVisible = model.CanRetry;
         Retry.Text = kind == LyricsDocumentKind.TemporarilyUnavailable ? "Reintentar" : "Buscar letra";
@@ -214,8 +208,29 @@ public partial class LyricsPage : ContentPage
     private async void OpenLyricsOptions(object? sender, EventArgs e)
     {
         if (displayedTrack is not { ContentUri: not null } track || importing) return;
-        var result = await TonicDialog.Actions("Opciones de letra", "Cancelar", "Añadir archivo .lrc");
-        if (result == "Añadir archivo .lrc") await ImportLrcAsync(track);
+
+        List<string> options = ["Añadir archivo .lrc"];
+        if (model.UsesLocalFile) options.Add("Quitar archivo .lrc local");
+        if (model.CanRetry) options.Add("Buscar letra en línea");
+
+        var result = await TonicDialog.Actions("Opciones de letra", "Cancelar", options.ToArray());
+        if (result == "Añadir archivo .lrc")
+        {
+            await ImportLrcAsync(track);
+        }
+        else if (result == "Quitar archivo .lrc local")
+        {
+            local.Remove(track.ContentUri);
+            if (model.IsOpen && ReferenceEquals(playback.Current, track))
+            {
+                SetTrack(track);
+                UpdateLyricsPosition();
+            }
+        }
+        else if (result == "Buscar letra en línea")
+        {
+            await model.RetryAsync();
+        }
     }
 
     private async void AddLyrics(object? sender, EventArgs e) => await ImportLrcAsync(displayedTrack);
@@ -245,7 +260,7 @@ public partial class LyricsPage : ContentPage
                                       Java.IO.IOException or Java.Lang.SecurityException)
         {
             if (model.IsOpen)
-                await TonicDialog.Alert("No se pudo añadir la letra", "Volvé a elegir un archivo .lrc que se pueda leer.", "Aceptar");
+                await TonicDialog.Alert("No se pudo añadir la letra", "Vuelve a elegir un archivo .lrc que se pueda leer.", "Aceptar");
         }
         finally { importing = false; }
     }

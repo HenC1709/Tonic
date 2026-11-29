@@ -12,7 +12,11 @@ public static class MauiProgram
     {
         var builder = MauiApp.CreateBuilder();
         builder.UseMauiApp<App>();
-        builder.ConfigureMauiHandlers(handlers => handlers.AddHandler<LibraryTrackList, LibraryTrackListHandler>());
+        builder.ConfigureMauiHandlers(handlers =>
+        {
+            handlers.AddHandler<LibraryTrackList, LibraryTrackListHandler>();
+            handlers.AddHandler<LyricsVerseList, LyricsVerseListHandler>();
+        });
         builder.Services.AddSingleton<TagLibTrackMetadataReader>();
         builder.Services.AddSingleton<AndroidPlayback>();
         builder.Services.AddSingleton<LocalLrcStore>();
