@@ -1,6 +1,6 @@
 # Tonic
 
-Reproductor de música de escritorio para Windows, desarrollado en C# con WPF y organizado en capas. El repositorio de preferencias locales usa SQLite.
+Reproductor de música multiplataforma organizado en capas con .NET 10: aplicación de escritorio para **Windows (WPF)** con preferencias en SQLite y aplicación móvil para **Android (.NET MAUI — v1.1)**.
 
 ## Capturas
 
@@ -47,7 +47,7 @@ flowchart TD
 | `MusicLayer.Shared` | ViewModels, lectura de metadatos y carátulas mediante TagLibSharp. |
 | `MusicLayer.Infrastructure` | Escaneo de archivos, audio para Windows, caché de letras y persistencia SQLite. |
 | `MusicLayer.Presentation.Wpf` | Aplicación de escritorio y presentación WPF. |
-| `MusicLayer.Presentation.Maui` | Biblioteca de Android, selección de archivos y miniaturas de carátulas. |
+| `MusicLayer.Presentation.Maui` | Aplicación móvil Android (.NET 10 MAUI v1.1): Biblioteca, Reproducción activa, Letras, Playlists, Configuración, controles nativos y audio en segundo plano. |
 | `MusicLayer.Domain.Tests` | Pruebas de reglas de dominio. |
 | `MusicLayer.Application.Tests` | Pruebas de casos de uso. |
 | `MusicLayer.Infrastructure.Tests` | Pruebas de escaneo, audio, metadatos y persistencia local. |
@@ -61,19 +61,30 @@ flowchart TD
 dotnet build .\src\MusicLayer.Shared\MusicLayer.Shared.csproj
 ```
 
-### Biblioteca para Android
+### Tonic para Android (.NET MAUI — v1.1)
 
-En Android de 64 bits, versión 7.0 o posterior, abrí **Tonic → Elegir canciones** y seleccioná uno o varios MP3, WAV o FLAC. La selección reemplaza la biblioteca de la sesión. Podés buscar por título, artista o álbum. Si falta el título, se muestra el nombre del archivo. Una nota musical identifica las pistas sin portada legible.
+Aplicación móvil para Android 13 o posterior (64 bits, `arm64-v8a`), compilada en modo **Release con AOT nativo** (~29 MB de APK / ~60 MB instalada).
 
-Con el SDK de .NET 10, la carga `maui-android`, el SDK de Android y un JDK compatible, podés generar una APK de prueba desde la raíz del repositorio:
+#### Novedades y funciones en v1.1
+
+- **Biblioteca y sincronización automática de carpetas.** Permite vincular una carpeta completa (incluyendo subcarpetas) mediante el selector del sistema (`OpenDocumentTree`) con permisos persistentes, o añadir archivos MP3, WAV y FLAC individuales sin borrar el catálogo existente. Al abrir la app, regresar a la pestaña o volver desde segundo plano, Tonic escanea automáticamente la carpeta vinculada para incorporar canciones nuevas o limpiar archivos eliminados.
+- **Lista nativa de alto rendimiento.** Construida con `RecyclerView` nativo, tarjetas *glass*, carátulas persistentes con autorregeneración, ecualizador animado en la pista activa, botón de favorita y menú contextual por fila (reproducir, añadir a playlist, crear playlist o ver detalles). Incluye búsqueda en vivo y filtros (`Todas`, `Favoritas`, `Recientes`).
+- **Reproducción activa.** Reproducción en segundo plano con `ForegroundService`, notificación multimedia (`MediaSession`) y control de `AudioFocus`. Incluye visualizador de espectro nativo de 34 barras, insignia de formato (`LOSSLESS`, `FLAC`, `WAV`, `MP3`), barra de progreso interactiva, accesos rápidos y tarjeta **A continuación** con cola completa y opción de guardar la cola como playlist.
+- **Letras sincronizadas.** Vista nativa `RecyclerView` con desplazamiento suave hacia la zona de lectura, bordes difuminados, resalte progresivo, toque en cualquier verso para adelantar y píldora flotante **Volver al verso** tras desplazamiento manual. Admite importación y eliminación de archivos `.lrc` locales además del respaldo en línea con LRCLIB.
+- **Playlists, Configuración y diálogos personalizados.** Gestión completa de playlists con filtros (`Todas`, `Favoritas`, `Creadas por mí`), formularios y menús *glass* personalizados, menú lateral unificado, ajustes de carpeta y letras, y vista previa de estados UI.
+- **Navegación con botón Atrás (Android 13–16).** Integración nativa con *Predictive Back* para cerrar menús, modales, búsqueda, cola y subvistas, además de volver a la pestaña anterior del historial antes de salir de la app.
+
+#### Compilar y publicar la APK
+
+Con el SDK de .NET 10, la carga `maui-android`, el SDK de Android y un JDK compatible, puedes generar la APK firmada desde la raíz del repositorio:
 
 ```powershell
-dotnet build .\src\MusicLayer.Presentation.Maui\MusicLayer.Presentation.Maui.csproj -c Debug
+dotnet publish .\src\MusicLayer.Presentation.Maui\MusicLayer.Presentation.Maui.csproj -f net10.0-android -c Release
 ```
 
-Para instalarla en el teléfono, usá el archivo `com.musiclayer.tonic-Signed.apk` de `bin/Debug/net10.0-android/` del proyecto MAUI. La reproducción y la recuperación de la biblioteca al reiniciar corresponden a las siguientes tareas.
+La APK firmada con compilación nativa AOT se genera en `src/MusicLayer.Presentation.Maui/bin/Release/net10.0-android/com.musiclayer.tonic-Signed.apk` y se entrega respaldada en `artifacts/Android/Tonic-1.1.apk` (también disponible como `artifacts/Android/Tonic.apk`).
 
-Si instalaste las herramientas en `C:\Android`, añadí `-p:AndroidSdkDirectory=C:/Android/Sdk -p:JavaSdkDirectory=C:/Android/jdk` al comando de compilación.
+Si instalaste las herramientas en `C:\Android`, añade `-p:AndroidSdkDirectory=C:/Android/Sdk -p:JavaSdkDirectory=C:/Android/jdk` al comando de publicación.
 
 ## Plan de trabajo
 

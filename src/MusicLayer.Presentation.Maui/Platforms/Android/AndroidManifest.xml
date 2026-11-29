@@ -1,4 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-  <application android:label="Tonic" android:icon="@mipmap/appicon" android:allowBackup="false" />
+  <uses-permission android:name="android.permission.INTERNET" />
+  <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+  <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+  <uses-permission android:name="android.permission.WAKE_LOCK" />
+  <application android:label="Tonic" android:icon="@mipmap/tonic_launcher"
+               android:roundIcon="@mipmap/tonic_launcher" android:allowBackup="false" />
 </manifest>

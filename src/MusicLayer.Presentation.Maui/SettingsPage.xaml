@@ -1,0 +1,359 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:local="clr-namespace:MusicLayer.Presentation.Maui"
+             x:Class="MusicLayer.Presentation.Maui.SettingsPage"
+             Title="Ajustes" BackgroundColor="#050D10" SafeAreaEdges="All">
+    <ContentPage.Resources>
+        <Style x:Key="SettingsCard" TargetType="Border">
+            <Setter Property="BackgroundColor" Value="#B80B1D22" />
+            <Setter Property="Stroke" Value="#292DE2A8" />
+            <Setter Property="StrokeThickness" Value="1" />
+            <Setter Property="StrokeShape" Value="RoundRectangle 16" />
+            <Setter Property="Padding" Value="14,12" />
+        </Style>
+        <Style x:Key="IconTile" TargetType="Border">
+            <Setter Property="WidthRequest" Value="38" />
+            <Setter Property="HeightRequest" Value="38" />
+            <Setter Property="BackgroundColor" Value="#0D3B38" />
+            <Setter Property="Stroke" Value="#4D25E8A4" />
+            <Setter Property="StrokeThickness" Value="1" />
+            <Setter Property="StrokeShape" Value="RoundRectangle 11" />
+            <Setter Property="VerticalOptions" Value="Center" />
+        </Style>
+        <Style TargetType="Label">
+            <Setter Property="TextColor" Value="#F2F8F7" />
+            <Setter Property="VerticalOptions" Value="Center" />
+        </Style>
+        <Style TargetType="Switch">
+            <Setter Property="OnColor" Value="#25E8A4" />
+            <Setter Property="ThumbColor" Value="#F2F8F7" />
+        </Style>
+    </ContentPage.Resources>
+
+    <Grid>
+        <Grid.Background>
+            <LinearGradientBrush StartPoint="0.5,0" EndPoint="0.5,1">
+                <GradientStop Color="#061013" Offset="0" />
+                <GradientStop Color="#050D10" Offset="0.48" />
+                <GradientStop Color="#071418" Offset="1" />
+            </LinearGradientBrush>
+        </Grid.Background>
+
+        <!-- Atmospheric emerald/teal aurora layers matching Configuracion_MAUI.png -->
+        <Grid InputTransparent="True">
+            <Grid.Background>
+                <RadialGradientBrush Center="0.92,0.06" Radius="0.72">
+                    <GradientStop Color="#361FE5A1" Offset="0" />
+                    <GradientStop Color="#1A145E54" Offset="0.48" />
+                    <GradientStop Color="#00050D10" Offset="1" />
+                </RadialGradientBrush>
+            </Grid.Background>
+        </Grid>
+        <Grid InputTransparent="True">
+            <Grid.Background>
+                <RadialGradientBrush Center="0.02,0.44" Radius="0.62">
+                    <GradientStop Color="#400D3B38" Offset="0" />
+                    <GradientStop Color="#14145E54" Offset="0.5" />
+                    <GradientStop Color="#00050D10" Offset="1" />
+                </RadialGradientBrush>
+            </Grid.Background>
+        </Grid>
+        <Grid InputTransparent="True">
+            <Grid.Background>
+                <RadialGradientBrush Center="0.86,0.88" Radius="0.66">
+                    <GradientStop Color="#2825E8A4" Offset="0" />
+                    <GradientStop Color="#1C0D3B38" Offset="0.54" />
+                    <GradientStop Color="#00050D10" Offset="1" />
+                </RadialGradientBrush>
+            </Grid.Background>
+        </Grid>
+
+        <Grid Padding="16,8" RowDefinitions="Auto,*,Auto" RowSpacing="8">
+            <local:TonicHeader ShowLibraryActions="True" SearchRequested="SearchLibrary" ImportRequested="ImportMusic" />
+
+            <Grid Grid.Row="1" IsClippedToBounds="True">
+                <ScrollView x:Name="SettingsScroll" VerticalScrollBarVisibility="Never">
+                    <VerticalStackLayout Spacing="10" Padding="0,4,0,14">
+
+                        <!-- Heading with emerald bar -->
+                        <Grid ColumnDefinitions="4,*" ColumnSpacing="12" Margin="0,2,0,4">
+                            <Border StrokeThickness="0" StrokeShape="RoundRectangle 2" BackgroundColor="#25E8A4" Margin="0,2" />
+                            <VerticalStackLayout Grid.Column="1" Spacing="2">
+                                <Label Text="Configuración" FontSize="25" FontAttributes="Bold"
+                                       SemanticProperties.HeadingLevel="Level1" />
+                                <Label Text="Personaliza tu experiencia en Tonic." FontSize="12" TextColor="#8BA8A5" />
+                            </VerticalStackLayout>
+                        </Grid>
+
+                        <!-- Carpeta de música predeterminada -->
+                        <Border Style="{StaticResource SettingsCard}">
+                            <VerticalStackLayout Spacing="10">
+                                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
+                                    <Border Style="{StaticResource IconTile}">
+                                        <Image Source="folder_open.png" WidthRequest="18" HeightRequest="18" />
+                                    </Border>
+                                    <VerticalStackLayout Grid.Column="1" Spacing="2" VerticalOptions="Center">
+                                        <Label Text="Carpeta de música predeterminada" FontSize="13.5" FontAttributes="Bold" />
+                                        <Label Text="Carpeta inicial del selector de música" FontSize="11.5" TextColor="#8BA8A5" />
+                                    </VerticalStackLayout>
+                                </Grid>
+                                <Border BackgroundColor="#CC040D10" Stroke="#242DE2A8" StrokeThickness="1"
+                                        StrokeShape="RoundRectangle 12" Padding="10,4">
+                                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                        <Label x:Name="Folder" FontSize="12" MaxLines="1" LineBreakMode="MiddleTruncation"
+                                               TextColor="#E2F0EE" />
+                                        <Button Grid.Column="1" Text="Cambiar…" Clicked="ChooseFolder"
+                                                MinimumWidthRequest="44" MinimumHeightRequest="44" Padding="12,0"
+                                                CornerRadius="10" FontSize="12" FontAttributes="Bold"
+                                                BackgroundColor="#0D3B38" TextColor="#25E8A4" />
+                                    </Grid>
+                                </Border>
+                                <HorizontalStackLayout Spacing="6">
+                                    <BoxView Color="#25E8A4" WidthRequest="6" HeightRequest="6" CornerRadius="3"
+                                             VerticalOptions="Center" />
+                                    <Label x:Name="CatalogSummary" FontSize="11.5" TextColor="#25E8A4" />
+                                </HorizontalStackLayout>
+                            </VerticalStackLayout>
+                        </Border>
+
+                        <!-- Reanudar sesión -->
+                        <Border Style="{StaticResource SettingsCard}">
+                            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
+                                <Border Style="{StaticResource IconTile}">
+                                    <Image Source="play.png" WidthRequest="18" HeightRequest="18" />
+                                </Border>
+                                <VerticalStackLayout Grid.Column="1" Spacing="2" VerticalOptions="Center">
+                                    <Label Text="Reanudar sesión" FontSize="13.5" FontAttributes="Bold" />
+                                    <Label Text="Continuar reproducción al volver a abrir" FontSize="11.5" TextColor="#8BA8A5" />
+                                </VerticalStackLayout>
+                                <Switch x:Name="Remember" Grid.Column="2" Toggled="RememberChanged"
+                                        VerticalOptions="Center" SemanticProperties.Description="Reanudar sesión" />
+                            </Grid>
+                        </Border>
+
+                        <!-- Volumen predeterminado -->
+                        <Border Style="{StaticResource SettingsCard}">
+                            <VerticalStackLayout Spacing="6">
+                                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
+                                    <Border Style="{StaticResource IconTile}">
+                                        <Image Source="settings_volume.png" WidthRequest="18" HeightRequest="18" />
+                                    </Border>
+                                    <Label Grid.Column="1" Text="Volumen predeterminado" FontSize="13.5" FontAttributes="Bold" />
+                                    <Label Grid.Column="2" x:Name="Percentage" FontSize="13" FontAttributes="Bold"
+                                           TextColor="#25E8A4" />
+                                </Grid>
+                                <Slider x:Name="Volume" Maximum="100" ValueChanged="SetVolume" MinimumHeightRequest="44"
+                                        MinimumTrackColor="#25E8A4" MaximumTrackColor="#388BA8A5" ThumbColor="#F2F8F7"
+                                        SemanticProperties.Description="Volumen de Tonic" />
+                            </VerticalStackLayout>
+                        </Border>
+
+                        <!-- Tema de apariencia -->
+                        <Border Style="{StaticResource SettingsCard}">
+                            <VerticalStackLayout Spacing="10">
+                                <Label Text="Tema de apariencia" FontSize="13.5" FontAttributes="Bold" />
+                                <Grid ColumnDefinitions="*,*,*" ColumnSpacing="8">
+                                    <Border Stroke="#25E8A4" StrokeThickness="1.2" StrokeShape="RoundRectangle 12"
+                                            Padding="10,10" BackgroundColor="#D40D3B38">
+                                        <VerticalStackLayout Spacing="8">
+                                            <Grid ColumnDefinitions="Auto,*">
+                                                <Border WidthRequest="18" HeightRequest="18" StrokeThickness="0"
+                                                        StrokeShape="RoundRectangle 6" BackgroundColor="#25E8A4" />
+                                                <Label Grid.Column="1" Text="✓" FontSize="12" FontAttributes="Bold"
+                                                       TextColor="#25E8A4" HorizontalTextAlignment="End" />
+                                            </Grid>
+                                            <Label Text="Oscuro" FontSize="12.5" FontAttributes="Bold" TextColor="#F2F8F7"
+                                                   SemanticProperties.Description="Oscuro, tema actual" />
+                                        </VerticalStackLayout>
+                                    </Border>
+
+                                    <Grid Grid.Column="1">
+                                        <Border Stroke="#242DE2A8" StrokeThickness="1" StrokeShape="RoundRectangle 12"
+                                                Padding="10,10" BackgroundColor="#B3050E11" InputTransparent="True">
+                                            <VerticalStackLayout Spacing="8">
+                                                <Border WidthRequest="18" HeightRequest="18" StrokeThickness="0"
+                                                        StrokeShape="RoundRectangle 6" BackgroundColor="#E2E8F0"
+                                                        HorizontalOptions="Start" />
+                                                <Label Text="Claro" FontSize="12.5" FontAttributes="Bold"
+                                                       TextColor="#8BA8A5" />
+                                            </VerticalStackLayout>
+                                        </Border>
+                                        <Button Clicked="FutureTheme" BackgroundColor="Transparent"
+                                                MinimumHeightRequest="44" Padding="0"
+                                                SemanticProperties.Description="Tema claro" />
+                                    </Grid>
+
+                                    <Grid Grid.Column="2">
+                                        <Border Stroke="#242DE2A8" StrokeThickness="1" StrokeShape="RoundRectangle 12"
+                                                Padding="10,10" BackgroundColor="#B3050E11" InputTransparent="True">
+                                            <VerticalStackLayout Spacing="8">
+                                                <Border WidthRequest="18" HeightRequest="18" StrokeThickness="0"
+                                                        StrokeShape="RoundRectangle 6" HorizontalOptions="Start">
+                                                    <Border.Background>
+                                                        <LinearGradientBrush StartPoint="0,1" EndPoint="1,0">
+                                                            <GradientStop Color="#081519" Offset="0" />
+                                                            <GradientStop Color="#CBD5E1" Offset="1" />
+                                                        </LinearGradientBrush>
+                                                    </Border.Background>
+                                                </Border>
+                                                <Label Text="Automático" FontSize="12.5" FontAttributes="Bold"
+                                                       TextColor="#8BA8A5" MaxLines="1" LineBreakMode="TailTruncation" />
+                                            </VerticalStackLayout>
+                                        </Border>
+                                        <Button Clicked="FutureTheme" BackgroundColor="Transparent"
+                                                MinimumHeightRequest="44" Padding="0"
+                                                SemanticProperties.Description="Tema automático" />
+                                    </Grid>
+                                </Grid>
+                            </VerticalStackLayout>
+                        </Border>
+
+                        <!-- Preferencias de letras -->
+                        <Border Style="{StaticResource SettingsCard}">
+                            <VerticalStackLayout Spacing="4">
+                                <Label Text="Preferencias de letras" FontSize="13.5" FontAttributes="Bold" Margin="0,0,0,4" />
+                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8" MinimumHeightRequest="44">
+                                    <Label Text="Mostrar letras en tiempo real" FontSize="12.5" TextColor="#8BA8A5" />
+                                    <Switch x:Name="Realtime" Grid.Column="1" Toggled="SetLyrics"
+                                            SemanticProperties.Description="Mostrar letras en tiempo real" />
+                                </Grid>
+                                <BoxView Color="#1F2DE2A8" HeightRequest="1" />
+                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8" MinimumHeightRequest="44">
+                                    <Label Text="Desplazamiento automático" FontSize="12.5" TextColor="#8BA8A5" />
+                                    <Switch x:Name="Follow" Grid.Column="1" Toggled="SetLyrics"
+                                            SemanticProperties.Description="Desplazamiento automático" />
+                                </Grid>
+                                <BoxView Color="#1F2DE2A8" HeightRequest="1" />
+                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8" MinimumHeightRequest="44">
+                                    <Label Text="Atenuar versos inactivos" FontSize="12.5" TextColor="#8BA8A5" />
+                                    <Switch x:Name="Dim" Grid.Column="1" Toggled="SetLyrics"
+                                            SemanticProperties.Description="Atenuar versos inactivos" />
+                                </Grid>
+                            </VerticalStackLayout>
+                        </Border>
+
+                        <!-- Acceso directo a Vista previa de Estados UI -->
+                        <Grid>
+                            <Border BackgroundColor="#D40C292A" Stroke="#5925E8A4" StrokeThickness="1"
+                                    StrokeShape="RoundRectangle 16" Padding="14,12" InputTransparent="True">
+                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+                                    <VerticalStackLayout Spacing="2" VerticalOptions="Center">
+                                        <Label Text="Vista previa de Estados UI" FontSize="13.5" FontAttributes="Bold" />
+                                        <Label Text="Inspeccionar tarjetas de biblioteca vacía, error y éxito"
+                                               FontSize="11.5" TextColor="#8BA8A5" />
+                                    </VerticalStackLayout>
+                                    <Label Grid.Column="1" Text="→" FontSize="18" FontAttributes="Bold"
+                                           TextColor="#25E8A4" VerticalOptions="Center" />
+                                </Grid>
+                            </Border>
+                            <Button Clicked="TogglePreview" BackgroundColor="Transparent" MinimumHeightRequest="56"
+                                    Padding="0" SemanticProperties.Description="Abrir vista previa de estados" />
+                        </Grid>
+
+                    </VerticalStackLayout>
+                </ScrollView>
+
+                <!-- Vista previa de Estados UI matching EstadosYMensajes_MAUI.png -->
+                <ScrollView x:Name="Preview" IsVisible="False" VerticalScrollBarVisibility="Never">
+                    <VerticalStackLayout Spacing="12" Padding="0,4,0,14">
+                        <Button Text="‹  Volver a Configuración" Clicked="TogglePreview" HorizontalOptions="Start"
+                                MinimumHeightRequest="44" Padding="14,0" CornerRadius="12" FontSize="13"
+                                FontAttributes="Bold" BackgroundColor="#0D3B38" TextColor="#25E8A4"
+                                BorderColor="#5925E8A4" BorderWidth="1" />
+
+                        <Grid ColumnDefinitions="4,*" ColumnSpacing="12" Margin="0,2,0,2">
+                            <Border StrokeThickness="0" StrokeShape="RoundRectangle 2" BackgroundColor="#25E8A4" Margin="0,2" />
+                            <VerticalStackLayout Grid.Column="1" Spacing="2">
+                                <Label Text="Estados y mensajes" FontSize="24" FontAttributes="Bold" />
+                                <Label Text="Tarjetas de estado del sistema en Tonic" FontSize="12" TextColor="#8BA8A5" />
+                            </VerticalStackLayout>
+                        </Grid>
+
+                        <Border Style="{StaticResource SettingsCard}" Padding="16">
+                            <Grid ColumnDefinitions="44,*" ColumnSpacing="14">
+                                <Border WidthRequest="44" HeightRequest="44" Stroke="#4D25E8A4" StrokeThickness="1"
+                                        StrokeShape="RoundRectangle 13" BackgroundColor="#0D3B38" VerticalOptions="Start">
+                                    <Image Source="folder_open.png" WidthRequest="22" HeightRequest="22" />
+                                </Border>
+                                <VerticalStackLayout Grid.Column="1" Spacing="6">
+                                    <Border HorizontalOptions="Start" BackgroundColor="#081A1F" Stroke="#292DE2A8"
+                                            StrokeThickness="1" StrokeShape="RoundRectangle 5" Padding="7,2">
+                                        <Label Text="BIBLIOTECA" FontSize="9.5" FontAttributes="Bold" TextColor="#8BA8A5"
+                                               CharacterSpacing="0.8" />
+                                    </Border>
+                                    <Label Text="Tu biblioteca está vacía" FontSize="16.5" FontAttributes="Bold" />
+                                    <Label Text="Importa canciones en MP3, WAV o FLAC para comenzar a crear tu colección."
+                                           FontSize="12.5" TextColor="#8BA8A5" LineHeight="1.35" />
+                                </VerticalStackLayout>
+                            </Grid>
+                        </Border>
+
+                        <Border Style="{StaticResource SettingsCard}" Padding="16">
+                            <Grid ColumnDefinitions="44,*" ColumnSpacing="14">
+                                <Border WidthRequest="44" HeightRequest="44" Stroke="#4D25E8A4" StrokeThickness="1"
+                                        StrokeShape="RoundRectangle 13" BackgroundColor="#0D3B38" VerticalOptions="Start">
+                                    <Image Source="audio_lines.png" WidthRequest="22" HeightRequest="22" />
+                                </Border>
+                                <VerticalStackLayout Grid.Column="1" Spacing="6">
+                                    <Border HorizontalOptions="Start" BackgroundColor="#081A1F" Stroke="#292DE2A8"
+                                            StrokeThickness="1" StrokeShape="RoundRectangle 5" Padding="7,2">
+                                        <Label Text="LETRAS" FontSize="9.5" FontAttributes="Bold" TextColor="#8BA8A5"
+                                               CharacterSpacing="0.8" />
+                                    </Border>
+                                    <Label Text="Letra no disponible" FontSize="16.5" FontAttributes="Bold" />
+                                    <Label Text="No se encontró una letra para esta canción. Puedes buscarla en línea o añadir un archivo .lrc."
+                                           FontSize="12.5" TextColor="#8BA8A5" LineHeight="1.35" />
+                                </VerticalStackLayout>
+                            </Grid>
+                        </Border>
+
+                        <Border BackgroundColor="#B80B1D22" Stroke="#59F4847C" StrokeThickness="1"
+                                StrokeShape="RoundRectangle 16" Padding="16">
+                            <Grid ColumnDefinitions="44,*" ColumnSpacing="14">
+                                <Border WidthRequest="44" HeightRequest="44" Stroke="#70F4847C" StrokeThickness="1"
+                                        StrokeShape="RoundRectangle 13" BackgroundColor="#2E1619" VerticalOptions="Start">
+                                    <Label Text="!" FontSize="20" FontAttributes="Bold" TextColor="#F4847C"
+                                           HorizontalTextAlignment="Center" VerticalTextAlignment="Center" />
+                                </Border>
+                                <VerticalStackLayout Grid.Column="1" Spacing="6">
+                                    <Border HorizontalOptions="Start" BackgroundColor="#241215" Stroke="#59F4847C"
+                                            StrokeThickness="1" StrokeShape="RoundRectangle 5" Padding="7,2">
+                                        <Label Text="REPRODUCCIÓN" FontSize="9.5" FontAttributes="Bold" TextColor="#F4847C"
+                                               CharacterSpacing="0.8" />
+                                    </Border>
+                                    <Label Text="Error de reproducción" FontSize="16.5" FontAttributes="Bold"
+                                           TextColor="#FF9D91" />
+                                    <Label Text="No se pudo abrir la canción seleccionada. Puede que el archivo se haya movido."
+                                           FontSize="12.5" TextColor="#8BA8A5" LineHeight="1.35" />
+                                </VerticalStackLayout>
+                            </Grid>
+                        </Border>
+
+                        <Border Style="{StaticResource SettingsCard}" Padding="16">
+                            <Grid ColumnDefinitions="44,*" ColumnSpacing="14">
+                                <Border WidthRequest="44" HeightRequest="44" Stroke="#4D25E8A4" StrokeThickness="1"
+                                        StrokeShape="RoundRectangle 13" BackgroundColor="#0D3B38" VerticalOptions="Start">
+                                    <Label Text="✓" FontSize="18" FontAttributes="Bold" TextColor="#25E8A4"
+                                           HorizontalTextAlignment="Center" VerticalTextAlignment="Center" />
+                                </Border>
+                                <VerticalStackLayout Grid.Column="1" Spacing="6">
+                                    <Border HorizontalOptions="Start" BackgroundColor="#081A1F" Stroke="#292DE2A8"
+                                            StrokeThickness="1" StrokeShape="RoundRectangle 5" Padding="7,2">
+                                        <Label Text="IMPORTACIÓN" FontSize="9.5" FontAttributes="Bold" TextColor="#25E8A4"
+                                               CharacterSpacing="0.8" />
+                                    </Border>
+                                    <Label Text="Importación completada" FontSize="16.5" FontAttributes="Bold" />
+                                    <Label Text="Las canciones se añadieron correctamente y ya están listas en tu biblioteca."
+                                           FontSize="12.5" TextColor="#8BA8A5" LineHeight="1.35" />
+                                </VerticalStackLayout>
+                            </Grid>
+                        </Border>
+                    </VerticalStackLayout>
+                </ScrollView>
+            </Grid>
+
+            <local:MiniPlayer Grid.Row="2" x:Name="Mini" OpenRequested="OpenPlayback" />
+        </Grid>
+    </Grid>
+</ContentPage>

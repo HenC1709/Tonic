@@ -1,0 +1,255 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:local="clr-namespace:MusicLayer.Presentation.Maui"
+             x:Class="MusicLayer.Presentation.Maui.PlaybackPage" Title="Reproducción"
+             BackgroundColor="#050D10" SafeAreaEdges="All">
+    <ContentPage.Resources>
+        <Style x:Key="GlassTransport" TargetType="ImageButton">
+            <Setter Property="MinimumWidthRequest" Value="44" />
+            <Setter Property="MinimumHeightRequest" Value="44" />
+            <Setter Property="WidthRequest" Value="48" />
+            <Setter Property="HeightRequest" Value="48" />
+            <Setter Property="HorizontalOptions" Value="Center" />
+            <Setter Property="VerticalOptions" Value="Center" />
+            <Setter Property="Padding" Value="12" />
+            <Setter Property="CornerRadius" Value="24" />
+            <Setter Property="BackgroundColor" Value="#B80B1D22" />
+            <Setter Property="BorderColor" Value="#292DE2A8" />
+            <Setter Property="BorderWidth" Value="1" />
+        </Style>
+        <Style x:Key="ModeTransport" TargetType="ImageButton">
+            <Setter Property="MinimumWidthRequest" Value="44" />
+            <Setter Property="MinimumHeightRequest" Value="44" />
+            <Setter Property="WidthRequest" Value="44" />
+            <Setter Property="HeightRequest" Value="44" />
+            <Setter Property="HorizontalOptions" Value="Center" />
+            <Setter Property="VerticalOptions" Value="Center" />
+            <Setter Property="Padding" Value="11" />
+            <Setter Property="CornerRadius" Value="22" />
+            <Setter Property="BackgroundColor" Value="Transparent" />
+            <Setter Property="BorderColor" Value="Transparent" />
+            <Setter Property="BorderWidth" Value="1" />
+        </Style>
+        <Style x:Key="QuickPill" TargetType="Button">
+            <Setter Property="MinimumWidthRequest" Value="44" />
+            <Setter Property="MinimumHeightRequest" Value="44" />
+            <Setter Property="Padding" Value="13,0" />
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="CornerRadius" Value="12" />
+            <Setter Property="BackgroundColor" Value="#B80B1D22" />
+            <Setter Property="TextColor" Value="#8BA8A5" />
+            <Setter Property="BorderColor" Value="#292DE2A8" />
+            <Setter Property="BorderWidth" Value="1" />
+        </Style>
+    </ContentPage.Resources>
+
+    <Grid>
+        <Grid.Background>
+            <LinearGradientBrush StartPoint="0.5,0" EndPoint="0.5,1">
+                <GradientStop Color="#061013" Offset="0" />
+                <GradientStop Color="#050D10" Offset="0.48" />
+                <GradientStop Color="#071418" Offset="1" />
+            </LinearGradientBrush>
+        </Grid.Background>
+
+        <!-- Atmospheric emerald/teal aurora layers matching Reproduccion_MAUI.png -->
+        <Grid InputTransparent="True">
+            <Grid.Background>
+                <RadialGradientBrush Center="0.90,0.08" Radius="0.70">
+                    <GradientStop Color="#361FE5A1" Offset="0" />
+                    <GradientStop Color="#1A145E54" Offset="0.48" />
+                    <GradientStop Color="#00050D10" Offset="1" />
+                </RadialGradientBrush>
+            </Grid.Background>
+        </Grid>
+        <Grid InputTransparent="True">
+            <Grid.Background>
+                <RadialGradientBrush Center="0.50,0.34" Radius="0.56">
+                    <GradientStop Color="#2C25E8A4" Offset="0" />
+                    <GradientStop Color="#160D3B38" Offset="0.52" />
+                    <GradientStop Color="#00050D10" Offset="1" />
+                </RadialGradientBrush>
+            </Grid.Background>
+        </Grid>
+        <Grid InputTransparent="True">
+            <Grid.Background>
+                <RadialGradientBrush Center="0.50,0.82" Radius="0.58">
+                    <GradientStop Color="#2225E8A4" Offset="0" />
+                    <GradientStop Color="#140D3B38" Offset="0.55" />
+                    <GradientStop Color="#00050D10" Offset="1" />
+                </RadialGradientBrush>
+            </Grid.Background>
+        </Grid>
+
+        <Grid RowDefinitions="Auto,*" Padding="16,8" RowSpacing="8">
+            <local:TonicHeader ShowLibraryActions="True" SearchRequested="SearchLibrary" ImportRequested="ImportMusic" />
+
+            <!-- Main Now Playing viewport -->
+            <ScrollView Grid.Row="1" x:Name="PlayerPanel" VerticalScrollBarVisibility="Never">
+                <VerticalStackLayout Spacing="12" Padding="0,2,0,18">
+
+                    <!-- Sub-header: back to library + REPRODUCCIÓN ACTIVA + Letras SÍNCRONAS pill -->
+                    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
+                        <Button Text="⌄" Clicked="ReturnToLibrary" WidthRequest="44" HeightRequest="44"
+                                Padding="0" FontSize="20" CornerRadius="12" TextColor="#8BA8A5"
+                                BackgroundColor="#B80B1D22" BorderColor="#292DE2A8" BorderWidth="1"
+                                SemanticProperties.Description="Volver a Biblioteca" />
+                        <HorizontalStackLayout Grid.Column="1" Spacing="6" HorizontalOptions="Center" VerticalOptions="Center">
+                            <BoxView x:Name="PlaybackIndicator" Color="#25E8A4" WidthRequest="6" HeightRequest="6"
+                                     CornerRadius="3" VerticalOptions="Center" IsVisible="False" />
+                            <Label x:Name="PlaybackHeading" Text="REPRODUCCIÓN ACTIVA" FontSize="11"
+                                   FontAttributes="Bold" CharacterSpacing="0.8" TextColor="#F2F8F7"
+                                   VerticalOptions="Center" />
+                        </HorizontalStackLayout>
+                        <Grid Grid.Column="2" VerticalOptions="Center">
+                            <Border BackgroundColor="#0D3B38" Stroke="#5925E8A4" StrokeThickness="1"
+                                    StrokeShape="RoundRectangle 18" Padding="10,6" InputTransparent="True">
+                                <HorizontalStackLayout Spacing="5" VerticalOptions="Center">
+                                    <Label Text="Letras" FontSize="11" FontAttributes="Bold" TextColor="#25E8A4"
+                                           VerticalOptions="Center" />
+                                    <Border BackgroundColor="#2825E8A4" StrokeThickness="0"
+                                            StrokeShape="RoundRectangle 4" Padding="5,1.5" VerticalOptions="Center">
+                                        <Label Text="SÍNCRONAS" FontSize="8" FontAttributes="Bold" TextColor="#25E8A4"
+                                               CharacterSpacing="0.3" />
+                                    </Border>
+                                </HorizontalStackLayout>
+                            </Border>
+                            <Button Clicked="OpenLyrics" BackgroundColor="Transparent" MinimumWidthRequest="44"
+                                    MinimumHeightRequest="44" Padding="0" SemanticProperties.Description="Abrir letras" />
+                        </Grid>
+                    </Grid>
+
+                    <!-- Large centered album artwork -->
+                    <Border x:Name="ArtworkFrame" HorizontalOptions="Center" WidthRequest="248" HeightRequest="248"
+                            Margin="0,4,0,2" BackgroundColor="#081A1F" Stroke="#4D25E8A4" StrokeThickness="1"
+                            StrokeShape="RoundRectangle 26">
+                        <Image x:Name="Artwork" Aspect="AspectFill" />
+                    </Border>
+
+                    <!-- Track title, Artist • Album, LOSSLESS quality badge, and circular Favorite button -->
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12" Margin="2,2,2,0">
+                        <VerticalStackLayout Spacing="3">
+                            <Label x:Name="TrackTitle" TextColor="#F2F8F7" FontSize="24" FontAttributes="Bold"
+                                   MaxLines="2" LineBreakMode="TailTruncation" SemanticProperties.HeadingLevel="Level1" />
+                            <Label x:Name="CreditsLabel" FontSize="13" MaxLines="1" LineBreakMode="TailTruncation">
+                                <Label.FormattedText>
+                                    <FormattedString>
+                                        <Span x:Name="ArtistSpan" TextColor="#E2F0EE" FontAttributes="Bold" />
+                                        <Span x:Name="BulletSpan" Text=" • " TextColor="#25E8A4" />
+                                        <Span x:Name="AlbumSpan" TextColor="#8BA8A5" />
+                                    </FormattedString>
+                                </Label.FormattedText>
+                            </Label>
+                            <Grid x:Name="AudioInfo" ColumnDefinitions="Auto,*" ColumnSpacing="8" IsVisible="False"
+                                  Margin="0,4,0,0">
+                                <Border Stroke="#7025E8A4" StrokeThickness="1" StrokeShape="RoundRectangle 6"
+                                        BackgroundColor="#1A25E8A4" Padding="7,2.5" VerticalOptions="Center">
+                                    <Label x:Name="QualityBadge" TextColor="#25E8A4" FontSize="9.5"
+                                           FontAttributes="Bold" CharacterSpacing="0.6" />
+                                </Border>
+                                <Label x:Name="TechnicalInfo" Grid.Column="1" TextColor="#8BA8A5" FontSize="11"
+                                       MaxLines="1" LineBreakMode="TailTruncation" VerticalOptions="Center" />
+                            </Grid>
+                            <Label x:Name="Status" TextColor="#FFC58F" FontSize="12" IsVisible="False" Margin="0,2,0,0" />
+                        </VerticalStackLayout>
+
+                        <local:FavoriteButton x:Name="Favorite" Grid.Column="1" VerticalOptions="Start"
+                                              BackgroundColor="#B80B1D22" BorderColor="#292DE2A8" BorderWidth="1" />
+                    </Grid>
+
+                    <!-- Live 34-bar emerald spectrum visualizer -->
+                    <local:AudioSpectrumView x:Name="Spectrum" HeightRequest="36" Margin="6,2,6,0" />
+
+                    <!-- Interactive scrubbing slider + timestamps -->
+                    <VerticalStackLayout Margin="2,-2,2,0" Spacing="0">
+                        <Slider x:Name="Position" Maximum="1" MinimumTrackColor="#25E8A4"
+                                MaximumTrackColor="#388BA8A5" ThumbColor="#F2F8F7"
+                                DragStarted="StartSeek" DragCompleted="CompleteSeek" ValueChanged="PositionChanged"
+                                SemanticProperties.Description="Posición de reproducción" />
+                        <Grid ColumnDefinitions="*,*" Margin="2,-4,2,0">
+                            <Label x:Name="Elapsed" TextColor="#8BA8A5" FontSize="11.5" />
+                            <Label x:Name="Duration" Grid.Column="1" TextColor="#8BA8A5" FontSize="11.5"
+                                   HorizontalTextAlignment="End" />
+                        </Grid>
+                    </VerticalStackLayout>
+
+                    <!-- Large tactile transport controls -->
+                    <Grid x:Name="Transport" ColumnDefinitions="*,50,72,50,*" ColumnSpacing="8" Margin="2,2,2,0">
+                        <ImageButton x:Name="ShuffleButton" Source="shuffle.png" Clicked="Shuffle"
+                                     Style="{StaticResource ModeTransport}" SemanticProperties.Description="Modo aleatorio" />
+                        <ImageButton Grid.Column="1" Source="circle_chevron_left.png" Clicked="Previous"
+                                     Style="{StaticResource GlassTransport}" SemanticProperties.Description="Anterior" />
+                        <Grid Grid.Column="2" HorizontalOptions="Center" VerticalOptions="Center">
+                            <ImageButton x:Name="PlayButton" Clicked="Toggle" WidthRequest="64" HeightRequest="64"
+                                         CornerRadius="32" Padding="16" BorderWidth="0" BackgroundColor="#25E8A4" />
+                        </Grid>
+                        <ImageButton Grid.Column="3" Source="circle_chevron_right.png" Clicked="Next"
+                                     Style="{StaticResource GlassTransport}" SemanticProperties.Description="Siguiente" />
+                        <ImageButton Grid.Column="4" x:Name="RepeatButton" Clicked="Repeat"
+                                     Style="{StaticResource ModeTransport}" SemanticProperties.Description="Repetición" />
+                    </Grid>
+
+                    <!-- Quick action pills matching Reproduccion_MAUI.png -->
+                    <ScrollView Orientation="Horizontal" HorizontalScrollBarVisibility="Never" Margin="0,4,0,0">
+                        <HorizontalStackLayout Spacing="8">
+                            <Button Text="≡  Letras en vivo" Clicked="OpenLyrics" Style="{StaticResource QuickPill}"
+                                    BackgroundColor="#14564A" BorderColor="#5925E8A4" TextColor="#25E8A4"
+                                    FontAttributes="Bold" />
+                            <Button x:Name="InfoPill" Text="ⓘ  Información" Clicked="ShowTrackInfo"
+                                    Style="{StaticResource QuickPill}" />
+                            <Button x:Name="QueuePill" Text="♫  Cola" Clicked="ToggleQueue"
+                                    Style="{StaticResource QuickPill}" />
+                            <Button x:Name="AddPlaylistPill" Text="+  Playlist" Clicked="AddCurrentToPlaylist"
+                                    Style="{StaticResource QuickPill}" />
+                        </HorizontalStackLayout>
+                    </ScrollView>
+
+                    <!-- Inline "A continuación" glass queue card matching Prototipo_MAUI.html -->
+                    <Border x:Name="UpNextCard" IsVisible="False" BackgroundColor="#B80B1D22" Stroke="#292DE2A8"
+                            StrokeThickness="1" StrokeShape="RoundRectangle 18" Padding="14,12" Margin="0,4,0,0">
+                        <VerticalStackLayout Spacing="10">
+                            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
+                                <BoxView Color="#25E8A4" WidthRequest="4" HeightRequest="16" CornerRadius="2"
+                                         VerticalOptions="Center" />
+                                <Label Grid.Column="1" Text="A continuación" FontSize="14" FontAttributes="Bold"
+                                       TextColor="#F2F8F7" VerticalOptions="Center" />
+                                <Label Grid.Column="2" x:Name="UpNextCount" FontSize="11" TextColor="#8BA8A5"
+                                       VerticalOptions="Center" />
+                            </Grid>
+
+                            <VerticalStackLayout x:Name="UpNextList" Spacing="4" />
+
+                            <BoxView Color="#1F2DE2A8" HeightRequest="1" Margin="0,2,0,0" />
+                            <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                                <Button Text="Ver cola completa" Clicked="ToggleQueue" MinimumHeightRequest="44"
+                                        BackgroundColor="Transparent" TextColor="#8BA8A5" FontSize="12" Padding="4,0"
+                                        HorizontalOptions="Start" />
+                                <Button Grid.Column="1" Text="+ Guardar playlist" Clicked="SaveQueueAsPlaylist"
+                                        MinimumHeightRequest="44" BackgroundColor="Transparent" TextColor="#25E8A4"
+                                        FontSize="12" FontAttributes="Bold" Padding="4,0" HorizontalOptions="End" />
+                            </Grid>
+                        </VerticalStackLayout>
+                    </Border>
+
+                </VerticalStackLayout>
+            </ScrollView>
+
+            <!-- Full virtualized queue overlay -->
+            <Grid Grid.Row="1" x:Name="QueuePanel" RowDefinitions="Auto,*" RowSpacing="8" IsVisible="False">
+                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
+                    <Button Text="‹  Volver" Clicked="ToggleQueue" MinimumWidthRequest="44" MinimumHeightRequest="44"
+                            Padding="12,0" CornerRadius="12" FontSize="13" FontAttributes="Bold"
+                            BackgroundColor="#0D3B38" TextColor="#25E8A4" BorderColor="#5925E8A4" BorderWidth="1" />
+                    <Label Grid.Column="1" Text="A continuación" FontSize="16" FontAttributes="Bold"
+                           TextColor="#F2F8F7" VerticalOptions="Center" />
+                    <Label Grid.Column="2" x:Name="FullQueueCount" FontSize="12" TextColor="#8BA8A5"
+                           VerticalOptions="Center" />
+                </Grid>
+                <Grid Grid.Row="1" IsClippedToBounds="True">
+                    <local:LibraryTrackList x:Name="QueueList" TrackTapped="SelectTrack" />
+                </Grid>
+            </Grid>
+        </Grid>
+    </Grid>
+</ContentPage>
