@@ -3,11 +3,14 @@ using MusicLayer.Presentation.Maui.Platforms.Android;
 
 namespace MusicLayer.Presentation.Maui;
 
-public sealed record PlaylistCard(Guid Id, string Name, string Artwork, string CountLabel);
+public sealed record PlaylistCard(Guid Id, string Name, string Artwork, string CountLabel, string BadgeGlyph, Color BadgeColor);
+
 public sealed record PlaylistEntry(string Uri, LibraryTrack? Track)
 {
     public string Title => Track?.Title ?? System.Uri.UnescapeDataString(Uri.Split('/')[^1]).Split('/')[^1];
     public string Credits => Track?.Credits ?? "Fuera de la biblioteca";
+    public string Duration => Track?.Duration ?? "—";
+    public string Artwork => Track?.ArtworkPath ?? "sixteenth_notes.png";
 }
 
 public partial class PlaylistsPage : ContentPage
@@ -15,9 +18,13 @@ public partial class PlaylistsPage : ContentPage
     private readonly AndroidPlayback playback;
     private readonly MobilePlaylists collections;
     private Guid? selected;
+    private string activeFilter = "Todas";
     private PlaylistEntry[] entries = [];
     private LibraryTrack[] candidates = [];
+
     internal event EventHandler? PlaybackRequested;
+    internal event EventHandler? SearchRequested;
+    internal event EventHandler? ImportRequested;
 
     public PlaylistsPage(AndroidPlayback playback, MobilePlaylists collections)
     {
@@ -25,6 +32,7 @@ public partial class PlaylistsPage : ContentPage
         this.playback = playback;
         this.collections = collections;
         Mini.Connect(playback, collections);
+        UpdateFilterChips();
     }
 
     protected override void OnAppearing()
@@ -41,38 +49,140 @@ public partial class PlaylistsPage : ContentPage
         base.OnDisappearing();
     }
 
+    private void SelectFilter(object? sender, EventArgs e)
+    {
+        if (sender is not Button { Text: { } filter } || filter == activeFilter) return;
+        activeFilter = filter;
+        UpdateFilterChips();
+        Refresh(this, EventArgs.Empty);
+    }
+
+    private void UpdateFilterChips()
+    {
+        foreach (var button in new[] { AllFilter, FavoritesFilter, CustomFilter })
+        {
+            bool isSelected = button.Text == activeFilter;
+            button.BackgroundColor = Color.FromArgb(isSelected ? "#25E8A4" : "#C40B1D22");
+            button.BorderColor = Color.FromArgb(isSelected ? "#25E8A4" : "#292DE2A8");
+            button.TextColor = Color.FromArgb(isSelected ? "#041410" : "#8BA8A5");
+            button.FontAttributes = isSelected ? FontAttributes.Bold : FontAttributes.None;
+            SemanticProperties.SetDescription(button, isSelected ? $"{button.Text}, seleccionado" : button.Text);
+        }
+    }
+
     private void Refresh(object? sender, EventArgs e)
     {
         var catalog = collections.Catalog.DistinctBy(t => t.ContentUri)
             .Where(t => t.ContentUri is not null).ToDictionary(t => t.ContentUri!);
         bool detail = selected.HasValue;
+
         Cards.IsVisible = !detail;
-        Rows.IsVisible = Back.IsVisible = Play.IsVisible = detail;
+        OverviewFilters.IsVisible = !detail && collections.Error is null;
+        Rows.IsVisible = Back.IsVisible = DetailActions.IsVisible = detail;
         Create.IsVisible = !detail && collections.Error is null;
         Edit.IsVisible = detail && selected != MobilePlaylists.FavoritesId;
         AddSong.IsVisible = Edit.IsVisible;
+
         if (!detail)
         {
             Heading.Text = collections.Error ?? "Tus playlists";
-            Cards.ItemsSource = collections.Error is null ? collections.Lists.Select(p =>
+            if (collections.Error is not null)
+            {
+                Summary.Text = "";
+                Cards.ItemsSource = null;
+                return;
+            }
+
+            var allLists = collections.Lists;
+            int totalSongs = allLists.Sum(p => p.TrackPaths.Count);
+            TimeSpan totalTime = TimeSpan.Zero;
+            foreach (var pl in allLists)
+            {
+                foreach (var uri in pl.TrackPaths)
+                {
+                    if (catalog.TryGetValue(uri, out var t) && t.Row.Song.Metadata?.Duration is { } d)
+                        totalTime += d;
+                }
+            }
+
+            string playlistsLabel = allLists.Count == 1 ? "1 playlist" : $"{allLists.Count} playlists";
+            string songsLabel = totalSongs == 1 ? "1 canción" : $"{totalSongs} canciones";
+            Summary.Text = totalTime.TotalMinutes >= 1
+                ? $"{playlistsLabel} · {songsLabel} · {FormatTotalDuration(totalTime)}"
+                : $"{playlistsLabel} · {songsLabel}";
+
+            IEnumerable<Playlist> filtered = activeFilter switch
+            {
+                "Favoritas" => allLists.Where(p => p.Id == MobilePlaylists.FavoritesId),
+                "Creadas por mí" => allLists.Where(p => p.Id != MobilePlaylists.FavoritesId),
+                _ => allLists
+            };
+
+            Cards.ItemsSource = filtered.Select(p =>
             {
                 string? cover = p.TrackPaths.Select(uri => catalog.GetValueOrDefault(uri)?.ArtworkPath)
                     .FirstOrDefault(path => path is not null);
                 int count = p.TrackPaths.Count;
-                return new PlaylistCard(p.Id, p.Name, cover ?? "tonic_desktop.png", count == 1 ? "1 canción" : $"{count} canciones");
-            }).ToArray() : null;
+                TimeSpan plTime = TimeSpan.Zero;
+                foreach (var uri in p.TrackPaths)
+                {
+                    if (catalog.TryGetValue(uri, out var t) && t.Row.Song.Metadata?.Duration is { } d)
+                        plTime += d;
+                }
+
+                string countText = count == 1 ? "1 canción" : $"{count} canciones";
+                string label = plTime.TotalMinutes >= 1
+                    ? $"♫ {countText} · {FormatTotalDuration(plTime)}"
+                    : $"♫ {countText}";
+                bool isFav = p.Id == MobilePlaylists.FavoritesId;
+                return new PlaylistCard(
+                    p.Id,
+                    p.Name,
+                    cover ?? "tonic_desktop.png",
+                    label,
+                    isFav ? "♥" : "♫",
+                    Color.FromArgb(isFav ? "#25E8A4" : "#E2F0EE"));
+            }).ToArray();
             return;
         }
 
         var playlist = collections.Get(selected!.Value);
         Heading.Text = playlist.Name;
         entries = playlist.TrackPaths.Select(uri => new PlaylistEntry(uri, catalog.GetValueOrDefault(uri))).ToArray();
+        int detailCount = entries.Length;
+        TimeSpan detailTime = TimeSpan.Zero;
+        foreach (var entry in entries)
+        {
+            if (entry.Track?.Row.Song.Metadata?.Duration is { } d) detailTime += d;
+        }
+        string detailSongs = detailCount == 1 ? "1 canción" : $"{detailCount} canciones";
+        Summary.Text = detailTime.TotalMinutes >= 1
+            ? $"{detailSongs} · {FormatTotalDuration(detailTime)}"
+            : detailSongs;
+
         Rows.ItemsSource = entries;
         Play.IsEnabled = entries.Any(entry => entry.Track is not null);
         var included = playlist.TrackPaths.ToHashSet(StringComparer.Ordinal);
         candidates = catalog.Values.Where(track => !included.Contains(track.ContentUri!)).OrderBy(t => t.Title).ToArray();
         AddSong.IsEnabled = candidates.Length > 0;
-        AddSong.Text = candidates.Length > 0 ? "Añadir canción" : "Sin canciones para añadir";
+        AddSong.Text = candidates.Length > 0 ? "+ Añadir canción" : "Sin canciones para añadir";
+    }
+
+    private static string FormatTotalDuration(TimeSpan duration)
+    {
+        int totalMinutes = (int)Math.Round(duration.TotalMinutes);
+        int hours = totalMinutes / 60;
+        int minutes = totalMinutes % 60;
+        return hours > 0 ? $"{hours} h {minutes} min" : $"{Math.Max(1, minutes)} min";
+    }
+
+    internal bool HasOpenBackState => selected.HasValue;
+
+    internal bool TryHandleBack()
+    {
+        if (selected is null) return false;
+        ShowOverview(this, EventArgs.Empty);
+        return true;
     }
 
     private void OpenPlaylist(object? sender, SelectionChangedEventArgs e)
@@ -81,20 +191,29 @@ public partial class PlaylistsPage : ContentPage
         Cards.SelectedItem = null;
         selected = card.Id;
         Refresh(this, EventArgs.Empty);
+        AnimateStage(Rows, fromY: 12);
+        (Shell.Current as AppShell)?.NotifyBackStateChanged();
     }
 
     private void ShowOverview(object? sender, EventArgs e)
     {
         selected = null;
         Refresh(this, EventArgs.Empty);
+        AnimateStage(Cards, fromY: -8);
+        (Shell.Current as AppShell)?.NotifyBackStateChanged();
     }
 
-    protected override bool OnBackButtonPressed()
+    private static void AnimateStage(VisualElement target, double fromY)
     {
-        if (selected is null) return base.OnBackButtonPressed();
-        ShowOverview(this, EventArgs.Empty);
-        return true;
+        target.CancelAnimations();
+        target.Opacity = 0.80;
+        target.TranslationY = fromY;
+        _ = Task.WhenAll(
+            target.FadeToAsync(1, 180, Easing.CubicOut),
+            target.TranslateToAsync(0, 0, 180, Easing.CubicOut));
     }
+
+    protected override bool OnBackButtonPressed() => TryHandleBack() || base.OnBackButtonPressed();
 
     private async void CreatePlaylist(object? sender, EventArgs e)
     {
@@ -105,6 +224,7 @@ public partial class PlaylistsPage : ContentPage
         {
             selected = playlist.Id;
             Refresh(this, EventArgs.Empty);
+            (Shell.Current as AppShell)?.NotifyBackStateChanged();
         }
     }
 
@@ -123,6 +243,7 @@ public partial class PlaylistsPage : ContentPage
             selected = null;
             if (!await WriteAsync(() => collections.Delete(id))) selected = id;
             Refresh(this, EventArgs.Empty);
+            (Shell.Current as AppShell)?.NotifyBackStateChanged();
         }
     }
 
@@ -188,4 +309,6 @@ public partial class PlaylistsPage : ContentPage
     }
 
     private void OpenPlayback(object? sender, EventArgs e) => PlaybackRequested?.Invoke(this, e);
+    private void SearchLibrary(object? sender, EventArgs e) => SearchRequested?.Invoke(this, e);
+    private void ImportMusic(object? sender, EventArgs e) => ImportRequested?.Invoke(this, e);
 }

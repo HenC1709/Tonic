@@ -19,6 +19,77 @@ internal static class AudioDocuments
         return row?.MoveToFirst() == true ? Path.GetFileName(row.GetString(0)) ?? "" : "";
     }
 
+    internal static List<string> EnumerateAudioInTree(string treeUriString)
+    {
+        List<string> results = [];
+        using var treeUri = Uri.Parse(treeUriString);
+        if (treeUri is null) return results;
+
+        string? rootDocId;
+        try { rootDocId = DocumentsContract.GetTreeDocumentId(treeUri); }
+        catch (Java.Lang.IllegalArgumentException) { return results; }
+        if (string.IsNullOrEmpty(rootDocId)) return results;
+
+        string[] projection =
+        [
+            DocumentsContract.Document.ColumnDocumentId,
+            DocumentsContract.Document.ColumnDisplayName,
+            DocumentsContract.Document.ColumnMimeType
+        ];
+
+        Queue<string> pending = new();
+        HashSet<string> visited = new(StringComparer.Ordinal);
+        pending.Enqueue(rootDocId);
+        visited.Add(rootDocId);
+
+        while (pending.Count > 0)
+        {
+            string currentDocId = pending.Dequeue();
+            using var childrenUri = DocumentsContract.BuildChildDocumentsUriUsingTree(treeUri, currentDocId);
+            if (childrenUri is null) continue;
+
+            try
+            {
+                using var cursor = Resolver.Query(childrenUri, projection, null, null, null);
+                if (cursor is null) continue;
+                while (cursor.MoveToNext())
+                {
+                    string? childId = cursor.GetString(0);
+                    string? displayName = cursor.GetString(1);
+                    string? mimeType = cursor.GetString(2);
+                    if (string.IsNullOrEmpty(childId)) continue;
+
+                    if (string.Equals(mimeType, DocumentsContract.Document.MimeTypeDir, StringComparison.Ordinal))
+                    {
+                        if (visited.Add(childId))
+                            pending.Enqueue(childId);
+                        continue;
+                    }
+
+                    if (!string.IsNullOrEmpty(displayName) &&
+                        Path.GetExtension(displayName).ToLowerInvariant() is ".mp3" or ".wav" or ".flac")
+                    {
+                        using var docUri = DocumentsContract.BuildDocumentUriUsingTree(treeUri, childId);
+                        if (docUri?.ToString() is { Length: > 0 } uriText)
+                            results.Add(uriText);
+                    }
+                }
+            }
+            catch (Exception error) when (error is Java.Lang.SecurityException or Java.Lang.IllegalArgumentException)
+            {
+                // Skip unreadable folders and keep scanning the rest of the tree.
+            }
+        }
+
+        return results;
+    }
+
+    internal static bool IsChildOfTree(string? documentUri, string? treeUriString)
+    {
+        if (string.IsNullOrEmpty(documentUri) || string.IsNullOrEmpty(treeUriString)) return false;
+        return documentUri.StartsWith(treeUriString + "/document/", StringComparison.Ordinal);
+    }
+
     internal static Stream Open(Uri uri)
     {
         using var descriptor = Resolver.OpenFileDescriptor(uri, "r")
@@ -49,11 +120,15 @@ internal static class AudioDocuments
         catch (NotSupportedException) { return false; }
     }
 
-    internal static void Keep(Uri uri) => Resolver.TakePersistableUriPermission(uri, ActivityFlags.GrantReadUriPermission);
+    internal static void Keep(Uri uri)
+    {
+        try { Resolver.TakePersistableUriPermission(uri, ActivityFlags.GrantReadUriPermission); }
+        catch (Java.Lang.SecurityException) { }
+    }
 
     internal static void KeepOnly(IEnumerable<string?> retained)
     {
-        var keep = retained.OfType<string>().ToHashSet(StringComparer.Ordinal);
+        var keep = retained.OfType<string>().Where(s => s.Length > 0).ToHashSet(StringComparer.Ordinal);
         foreach (var permission in Resolver.PersistedUriPermissions ?? [])
         {
             if (permission.Uri is not { } uri || uri.ToString() is not { } id || keep.Contains(id)) continue;

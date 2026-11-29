@@ -121,5 +121,11 @@ public partial class MiniPlayer : ContentView
     }
 
     private void Open(object? sender, EventArgs e) => OpenRequested?.Invoke(this, e);
-    private void Toggle(object? sender, EventArgs e) => playback?.Toggle();
+    private async void Toggle(object? sender, EventArgs e)
+    {
+        playback?.Toggle();
+        ToggleButton.CancelAnimations();
+        await ToggleButton.ScaleToAsync(0.90, 70, Easing.CubicOut);
+        await ToggleButton.ScaleToAsync(1.0, 120, Easing.CubicOut);
+    }
 }

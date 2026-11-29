@@ -2,6 +2,7 @@ using Android.App;
 using Android.Content;
 using Android.Content.PM;
 using Android.OS;
+using AndroidX.Activity;
 using AndroidX.Core.View;
 using Insets = AndroidX.Core.Graphics.Insets;
 using NativeView = Android.Views.View;
@@ -16,6 +17,13 @@ public sealed class MainActivity : MauiAppCompatActivity
 {
     private const int PickDocumentRequest = 271;
     private TaskCompletionSource<string[]>? documentSelection;
+    private AppBackCallback? backCallback;
+
+    internal void SyncBackCallback(bool enabled)
+    {
+        if (backCallback is not null)
+            backCallback.Enabled = enabled;
+    }
 
     internal Task<string[]> PickAudioAsync() =>
         PickDocumentsAsync(["audio/*", "application/flac", "application/x-flac"], allowMultiple: true);
@@ -45,7 +53,8 @@ public sealed class MainActivity : MauiAppCompatActivity
         if (mimeTypes is not null) intent.PutExtra(Intent.ExtraMimeTypes, mimeTypes);
         intent.PutExtra(Intent.ExtraAllowMultiple, allowMultiple);
         intent.AddFlags(ActivityFlags.GrantReadUriPermission);
-        if (allowMultiple) intent.AddFlags(ActivityFlags.GrantPersistableUriPermission);
+        if (allowMultiple || folder) intent.AddFlags(ActivityFlags.GrantPersistableUriPermission);
+        if (folder) intent.AddFlags(ActivityFlags.GrantPrefixUriPermission);
         var completion = new TaskCompletionSource<string[]>(TaskCreationOptions.RunContinuationsAsynchronously);
         documentSelection = completion;
         try { StartActivityForResult(intent, PickDocumentRequest); }
@@ -86,6 +95,9 @@ public sealed class MainActivity : MauiAppCompatActivity
     protected override void OnCreate(Bundle? savedInstanceState)
     {
         base.OnCreate(savedInstanceState);
+        backCallback = new AppBackCallback(this);
+        OnBackPressedDispatcher.AddCallback(this, backCallback);
+
         if (Window is not { } window || FindViewById(global::Android.Resource.Id.Content) is not { } content)
             return;
 
@@ -94,6 +106,18 @@ public sealed class MainActivity : MauiAppCompatActivity
         content.SetBackgroundResource(Resource.Color.tonic_window_background);
         ViewCompat.SetOnApplyWindowInsetsListener(content, new SystemBarInsets());
         ViewCompat.RequestApplyInsets(content);
+    }
+
+    private sealed class AppBackCallback(MainActivity activity) : OnBackPressedCallback(enabled: false)
+    {
+        public override void HandleOnBackPressed()
+        {
+            if (Shell.Current is AppShell shell && shell.HandleSystemBack())
+                return;
+
+            Enabled = false;
+            activity.OnBackPressedDispatcher.OnBackPressed();
+        }
     }
 
     private sealed class SystemBarInsets : Java.Lang.Object, IOnApplyWindowInsetsListener

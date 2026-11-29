@@ -13,7 +13,6 @@ public partial class LyricsPage : ContentPage
     private readonly LyricsViewModel model;
     private readonly IDispatcherTimer clock;
     private LibraryTrack? displayedTrack;
-    private int shownSecond = -1;
     private bool importing;
     private bool realtime;
     private bool followLyrics;
@@ -77,7 +76,6 @@ public partial class LyricsPage : ContentPage
     private void SetTrack(LibraryTrack? track)
     {
         displayedTrack = track;
-        shownSecond = -1;
         ResumeFollowButton.IsVisible = false;
         TrackCard.IsVisible = track is not null;
         Cover.Source = track?.ArtworkPath ?? "sixteenth_notes.png";
@@ -97,15 +95,6 @@ public partial class LyricsPage : ContentPage
             model.ObserveProgress(new PlaybackProgress(TimeSpan.FromMilliseconds(elapsed), TimeSpan.FromMilliseconds(duration)));
         else if (!playback.IsPreparing)
             model.ObserveProgress(null);
-
-        if (!VerseList.IsVisible) return;
-
-        int second = Math.Max(0, elapsed / 1000);
-        if (second != shownSecond)
-        {
-            shownSecond = second;
-            ReadingHint.Text = $"Pulsa una línea para avanzar la reproducción ({second / 60}:{second % 60:00})";
-        }
     }
 
     private void ResetFollow(object? sender, EventArgs e)
@@ -117,7 +106,22 @@ public partial class LyricsPage : ContentPage
 
     private void OnManualScrollChanged(object? sender, bool manual)
     {
-        ResumeFollowButton.IsVisible = manual && followLyrics && VerseList.IsVisible && model.ActiveLineIndex >= 0;
+        bool show = manual && followLyrics && VerseList.IsVisible && model.ActiveLineIndex >= 0;
+        if (show == ResumeFollowButton.IsVisible) return;
+        ResumeFollowButton.CancelAnimations();
+        if (show)
+        {
+            ResumeFollowButton.Opacity = 0;
+            ResumeFollowButton.TranslationY = 12;
+            ResumeFollowButton.IsVisible = true;
+            _ = Task.WhenAll(
+                ResumeFollowButton.FadeToAsync(1, 200, Easing.CubicOut),
+                ResumeFollowButton.TranslateToAsync(0, 0, 200, Easing.CubicOut));
+        }
+        else
+        {
+            ResumeFollowButton.IsVisible = false;
+        }
     }
 
     private void ResumeFollow(object? sender, EventArgs e)
@@ -138,13 +142,7 @@ public partial class LyricsPage : ContentPage
     {
         if (sender is not VisualElement { Handler.PlatformView: global::Android.Views.View view }) return;
         float density = view.Resources?.DisplayMetrics?.Density ?? 1f;
-        int width = Math.Max(1, (int)Math.Round(2 * density));
-        var thumb = new global::Android.Graphics.Drawables.GradientDrawable();
-        thumb.SetColor(global::Android.Graphics.Color.Argb(170, 37, 232, 164));
-        thumb.SetSize(width, width);
-        thumb.SetCornerRadius(width / 2f);
-        view.VerticalScrollbarThumbDrawable = thumb;
-        view.ScrollBarSize = width;
+        view.VerticalScrollBarEnabled = false;
         view.VerticalFadingEdgeEnabled = true;
         view.SetFadingEdgeLength((int)Math.Round(36 * density));
     }
@@ -162,7 +160,7 @@ public partial class LyricsPage : ContentPage
         bool plain = kind == LyricsDocumentKind.Plain;
         bool loading = displayedTrack is not null && kind is null;
 
-        VerseList.IsVisible = ReadingHint.IsVisible = synchronized && realtime;
+        VerseList.IsVisible = synchronized && realtime;
         if (!VerseList.IsVisible)
             ResumeFollowButton.IsVisible = false;
 

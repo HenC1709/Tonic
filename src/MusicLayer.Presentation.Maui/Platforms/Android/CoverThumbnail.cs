@@ -8,30 +8,60 @@ namespace MusicLayer.Presentation.Maui.Platforms.Android;
 internal static class CoverThumbnail
 {
     private const int MaxSize = 120;
-    private static string DirectoryPath => Path.Combine(FileSystem.CacheDirectory, "library-thumbnails-120");
+    private static string DirectoryPath => Path.Combine(FileSystem.AppDataDirectory, "library-thumbnails-120");
+    private static string LegacyCacheDirectory => Path.Combine(FileSystem.CacheDirectory, "library-thumbnails-120");
+    private static string OlderCacheDirectory => Path.Combine(FileSystem.CacheDirectory, "library-thumbnails");
     private static string DetailDirectory => Path.Combine(FileSystem.CacheDirectory, "playback-artwork-768");
     private static readonly SemaphoreSlim DetailReader = new(1, 1);
 
     public static string? GetPath(string? fileName)
     {
-        if (fileName is not null)
-        {
-            string path = Path.Combine(DirectoryPath, Path.GetFileName(fileName));
-            if (File.Exists(path)) return path;
-            // Upgrade thumbnails from an already saved library without opening the FLAC again.
-            string old = Path.Combine(FileSystem.CacheDirectory, "library-thumbnails", Path.GetFileName(fileName));
-            try
-            {
-                if (File.Exists(old) && Save(File.ReadAllBytes(old), DirectoryPath, MaxSize, 82, Path.GetFileName(fileName)) is not null)
-                    return path;
-            }
-            catch (IOException) { }
-        }
+        if (string.IsNullOrWhiteSpace(fileName)) return null;
+        string safeName = Path.GetFileName(fileName);
+        string path = Path.Combine(DirectoryPath, safeName);
+        if (File.Exists(path)) return path;
+
+        // Migrate any existing thumbnail from cache directories into persistent AppDataDirectory.
+        string cached = Path.Combine(LegacyCacheDirectory, safeName);
+        if (TryCopyToPersistent(cached, path)) return path;
+
+        string older = Path.Combine(OlderCacheDirectory, safeName);
+        if (TryResaveToPersistent(older, safeName)) return path;
+
+        string detail = Path.Combine(DetailDirectory, safeName);
+        if (TryResaveToPersistent(detail, safeName)) return path;
 
         return null;
     }
 
     public static string? Save(byte[]? data) => Save(data, DirectoryPath, MaxSize, 82);
+
+    public static async Task<string?> RestoreThumbnailAsync(LibraryTrack track, string? preferredFileName,
+        TagLibTrackMetadataReader metadata, CancellationToken cancellationToken)
+    {
+        if (track.ContentUri is not { } contentUri) return null;
+        if (GetPath(preferredFileName) is { } existing) return existing;
+
+        try
+        {
+            using var uri = global::Android.Net.Uri.Parse(contentUri);
+            if (uri is null) return null;
+            await using var input = AudioDocuments.Open(uri);
+            var cover = await AudioDocuments.ReadSeekableAsync(input,
+                stream => metadata.ReadSelection(Path.GetFileName(track.Row.Song.FilePath), stream).Cover,
+                cancellationToken).ConfigureAwait(false);
+            cancellationToken.ThrowIfCancellationRequested();
+            string? safeName = string.IsNullOrWhiteSpace(preferredFileName) ? null : Path.GetFileName(preferredFileName);
+            var saved = Save(cover, DirectoryPath, MaxSize, 82, safeName);
+            return saved is null ? null : Path.Combine(DirectoryPath, saved);
+        }
+        catch (Exception error) when (error is TagLib.CorruptFileException or TagLib.UnsupportedFormatException
+                                      or IOException or UnauthorizedAccessException or Java.IO.IOException
+                                      or Java.Lang.SecurityException or Java.Lang.IllegalArgumentException)
+        {
+            return null;
+        }
+    }
 
     public static async Task<string?> GetPlaybackArtworkAsync(LibraryTrack track, TagLibTrackMetadataReader metadata,
         CancellationToken cancellationToken)
@@ -62,6 +92,40 @@ internal static class CoverThumbnail
             return null;
         }
         finally { DetailReader.Release(); }
+    }
+
+    private static bool TryCopyToPersistent(string source, string destination)
+    {
+        if (!File.Exists(source)) return false;
+        try
+        {
+            Directory.CreateDirectory(DirectoryPath);
+            string temp = destination + "." + Guid.NewGuid().ToString("N") + ".tmp";
+            try
+            {
+                File.Copy(source, temp, overwrite: true);
+                File.Move(temp, destination, overwrite: true);
+            }
+            finally { if (File.Exists(temp)) File.Delete(temp); }
+            return File.Exists(destination);
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
+    }
+
+    private static bool TryResaveToPersistent(string source, string fileName)
+    {
+        if (!File.Exists(source)) return false;
+        try
+        {
+            return Save(File.ReadAllBytes(source), DirectoryPath, MaxSize, 82, fileName) is not null;
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
     }
 
     private static string? Save(byte[]? data, string directory, int maxSize, int quality, string? existingName = null)
@@ -100,7 +164,7 @@ internal static class CoverThumbnail
                 File.WriteAllBytes(temporaryPath, output.ToArray());
                 File.Move(temporaryPath, path, overwrite: true);
             }
-            finally { File.Delete(temporaryPath); }
+            finally { if (File.Exists(temporaryPath)) File.Delete(temporaryPath); }
 
             return fileName;
         }

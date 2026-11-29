@@ -1,60 +1,213 @@
+<?xml version="1.0" encoding="utf-8" ?>
 <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              xmlns:local="clr-namespace:MusicLayer.Presentation.Maui"
              x:Class="MusicLayer.Presentation.Maui.PlaylistsPage" Title="Playlists"
              BackgroundColor="#050D10" SafeAreaEdges="All">
     <ContentPage.Resources>
-        <Style TargetType="Button">
-            <Setter Property="BackgroundColor" Value="#103832" />
-            <Setter Property="TextColor" Value="#25E8A4" />
+        <Color x:Key="Surface">#B80B1D22</Color>
+        <Color x:Key="Outline">#292DE2A8</Color>
+        <Color x:Key="Accent">#25E8A4</Color>
+        <Color x:Key="PrimaryText">#F2F8F7</Color>
+        <Color x:Key="SecondaryText">#8BA8A5</Color>
+        <Style x:Key="FilterChip" TargetType="Button">
             <Setter Property="MinimumHeightRequest" Value="44" />
-            <Setter Property="Padding" Value="10,0" />
-            <Setter Property="CornerRadius" Value="12" />
+            <Setter Property="MinimumWidthRequest" Value="44" />
+            <Setter Property="Padding" Value="14,0" />
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="CornerRadius" Value="22" />
+            <Setter Property="BorderWidth" Value="1" />
+            <Setter Property="BorderColor" Value="{StaticResource Outline}" />
+            <Setter Property="TextColor" Value="{StaticResource SecondaryText}" />
+            <Setter Property="BackgroundColor" Value="#C40B1D22" />
         </Style>
         <Style TargetType="Label">
-            <Setter Property="TextColor" Value="#F2F8F7" />
+            <Setter Property="TextColor" Value="{StaticResource PrimaryText}" />
         </Style>
     </ContentPage.Resources>
-    <Grid RowDefinitions="Auto,Auto,Auto,*,Auto" RowSpacing="8" Padding="16,8">
-        <local:TonicHeader />
-        <Grid Grid.Row="1" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
-            <Button x:Name="Back" Text="‹" Clicked="ShowOverview" IsVisible="False" SemanticProperties.Description="Volver a playlists" />
-            <Label x:Name="Heading" Grid.Column="1" Text="Tus playlists" FontSize="24" FontAttributes="Bold"
-                   VerticalOptions="Center" MaxLines="2" LineBreakMode="TailTruncation" SemanticProperties.HeadingLevel="Level1" />
-            <Button x:Name="Create" Grid.Column="2" Text="+ Crear" Clicked="CreatePlaylist" />
-            <Button x:Name="Edit" Grid.Column="2" Text="Editar" Clicked="EditPlaylist" IsVisible="False" />
+
+    <Grid>
+        <Grid.Background>
+            <LinearGradientBrush StartPoint="0.5,0" EndPoint="0.5,1">
+                <GradientStop Color="#061013" Offset="0" />
+                <GradientStop Color="#050D10" Offset="0.48" />
+                <GradientStop Color="#071418" Offset="1" />
+            </LinearGradientBrush>
+        </Grid.Background>
+
+        <!-- Atmospheric emerald/teal aurora layers matching PlayLists_MAUI.png -->
+        <Grid InputTransparent="True">
+            <Grid.Background>
+                <RadialGradientBrush Center="0.92,0.06" Radius="0.72">
+                    <GradientStop Color="#361FE5A1" Offset="0" />
+                    <GradientStop Color="#1A145E54" Offset="0.48" />
+                    <GradientStop Color="#00050D10" Offset="1" />
+                </RadialGradientBrush>
+            </Grid.Background>
         </Grid>
-        <Grid Grid.Row="2" ColumnDefinitions="*,Auto" ColumnSpacing="8">
-            <Button x:Name="AddSong" Text="Añadir canción" Clicked="AddTrack" IsVisible="False" />
-            <Button x:Name="Play" Grid.Column="1" Text="Reproducir" Clicked="PlayList" IsVisible="False" />
+        <Grid InputTransparent="True">
+            <Grid.Background>
+                <RadialGradientBrush Center="0.02,0.44" Radius="0.62">
+                    <GradientStop Color="#400D3B38" Offset="0" />
+                    <GradientStop Color="#14145E54" Offset="0.5" />
+                    <GradientStop Color="#00050D10" Offset="1" />
+                </RadialGradientBrush>
+            </Grid.Background>
         </Grid>
-        <CollectionView Grid.Row="3" x:Name="Cards" SelectionMode="Single" SelectionChanged="OpenPlaylist">
-            <CollectionView.ItemsLayout>
-                <GridItemsLayout Orientation="Vertical" Span="2" HorizontalItemSpacing="8" VerticalItemSpacing="8" />
-            </CollectionView.ItemsLayout>
-            <CollectionView.ItemTemplate>
-                <DataTemplate x:DataType="local:PlaylistCard">
-                    <Border Padding="10" Stroke="#20483F" BackgroundColor="#0B1D22" StrokeShape="RoundRectangle 12">
-                        <VerticalStackLayout Spacing="4">
-                            <Image Source="{Binding Artwork}" HeightRequest="100" Aspect="AspectFit" />
-                            <Label Text="{Binding Name}" FontAttributes="Bold" MaxLines="2" LineBreakMode="TailTruncation" />
-                            <Label Text="{Binding CountLabel}" FontSize="12" TextColor="#9AB9B5" />
-                        </VerticalStackLayout>
-                    </Border>
-                </DataTemplate>
-            </CollectionView.ItemTemplate>
-        </CollectionView>
-        <CollectionView Grid.Row="3" x:Name="Rows" IsVisible="False" SelectionMode="Single" SelectionChanged="SelectTrack">
-            <CollectionView.EmptyView><Label Text="Esta lista todavía está vacía." TextColor="#9AB9B5" /></CollectionView.EmptyView>
-            <CollectionView.ItemTemplate>
-                <DataTemplate x:DataType="local:PlaylistEntry">
-                    <VerticalStackLayout Padding="8" MinimumHeightRequest="52">
-                        <Label Text="{Binding Title}" MaxLines="1" LineBreakMode="TailTruncation" />
-                        <Label Text="{Binding Credits}" FontSize="12" TextColor="#9AB9B5" MaxLines="1" LineBreakMode="TailTruncation" />
+        <Grid InputTransparent="True">
+            <Grid.Background>
+                <RadialGradientBrush Center="0.86,0.88" Radius="0.66">
+                    <GradientStop Color="#2825E8A4" Offset="0" />
+                    <GradientStop Color="#1C0D3B38" Offset="0.54" />
+                    <GradientStop Color="#00050D10" Offset="1" />
+                </RadialGradientBrush>
+            </Grid.Background>
+        </Grid>
+
+        <Grid RowDefinitions="Auto,Auto,Auto,*,Auto" RowSpacing="8" Padding="16,8">
+            <local:TonicHeader ShowLibraryActions="True" SearchRequested="SearchLibrary" ImportRequested="ImportMusic" />
+
+            <!-- Section heading / detail top bar -->
+            <Grid Grid.Row="1" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10" Margin="0,4,0,2">
+                <Button x:Name="Back" Text="‹" Clicked="ShowOverview" IsVisible="False"
+                        WidthRequest="44" HeightRequest="44" Padding="0" FontSize="22" CornerRadius="12"
+                        BackgroundColor="{StaticResource Surface}" TextColor="{StaticResource PrimaryText}"
+                        BorderColor="{StaticResource Outline}" BorderWidth="1"
+                        SemanticProperties.Description="Volver a playlists" />
+
+                <Grid Grid.Column="1" ColumnDefinitions="4,*" ColumnSpacing="12" VerticalOptions="Center">
+                    <Border StrokeThickness="0" StrokeShape="RoundRectangle 2"
+                            BackgroundColor="{StaticResource Accent}" Margin="0,2" />
+                    <VerticalStackLayout Grid.Column="1" Spacing="2" VerticalOptions="Center">
+                        <Label x:Name="Heading" Text="Tus playlists" FontSize="24" FontAttributes="Bold"
+                               MaxLines="1" LineBreakMode="TailTruncation" SemanticProperties.HeadingLevel="Level1" />
+                        <Label x:Name="Summary" FontSize="12" TextColor="{StaticResource SecondaryText}"
+                               MaxLines="1" LineBreakMode="TailTruncation" />
                     </VerticalStackLayout>
-                </DataTemplate>
-            </CollectionView.ItemTemplate>
-        </CollectionView>
-        <local:MiniPlayer Grid.Row="4" x:Name="Mini" OpenRequested="OpenPlayback" />
+                </Grid>
+
+                <Button x:Name="Create" Grid.Column="2" Text="+ Crear" Clicked="CreatePlaylist"
+                        MinimumWidthRequest="44" MinimumHeightRequest="44" Padding="14,0" CornerRadius="12"
+                        FontSize="13" FontAttributes="Bold" BackgroundColor="{StaticResource Accent}"
+                        TextColor="#041410" VerticalOptions="Center" />
+
+                <Button x:Name="Edit" Grid.Column="2" Text="Editar" Clicked="EditPlaylist" IsVisible="False"
+                        MinimumWidthRequest="44" MinimumHeightRequest="44" Padding="14,0" CornerRadius="12"
+                        FontSize="13" FontAttributes="Bold" BackgroundColor="{StaticResource Surface}"
+                        TextColor="{StaticResource PrimaryText}" BorderColor="{StaticResource Outline}"
+                        BorderWidth="1" VerticalOptions="Center" />
+            </Grid>
+
+            <!-- Overview filter pills OR detail action buttons -->
+            <Grid Grid.Row="2">
+                <ScrollView x:Name="OverviewFilters" Orientation="Horizontal" HorizontalScrollBarVisibility="Never">
+                    <HorizontalStackLayout Spacing="7" Padding="0,2">
+                        <Button x:Name="AllFilter" Text="Todas" Clicked="SelectFilter" Style="{StaticResource FilterChip}" />
+                        <Button x:Name="FavoritesFilter" Text="Favoritas" Clicked="SelectFilter" Style="{StaticResource FilterChip}" />
+                        <Button x:Name="CustomFilter" Text="Creadas por mí" Clicked="SelectFilter" Style="{StaticResource FilterChip}" />
+                    </HorizontalStackLayout>
+                </ScrollView>
+
+                <Grid x:Name="DetailActions" ColumnDefinitions="Auto,*" ColumnSpacing="8" IsVisible="False">
+                    <Button x:Name="Play" Text="▶  Reproducir" Clicked="PlayList" MinimumHeightRequest="44"
+                            Padding="16,0" CornerRadius="12" FontSize="13" FontAttributes="Bold"
+                            BackgroundColor="{StaticResource Accent}" TextColor="#041410" />
+                    <Button x:Name="AddSong" Grid.Column="1" Text="+ Añadir canción" Clicked="AddTrack"
+                            MinimumHeightRequest="44" Padding="14,0" CornerRadius="12" FontSize="13"
+                            FontAttributes="Bold" BackgroundColor="#0D3B38" TextColor="{StaticResource Accent}"
+                            BorderColor="#5925E8A4" BorderWidth="1" />
+                </Grid>
+            </Grid>
+
+            <!-- Playlists 2-column grid OR detail track list -->
+            <Grid Grid.Row="3" IsClippedToBounds="True">
+                <CollectionView x:Name="Cards" SelectionMode="Single" SelectionChanged="OpenPlaylist">
+                    <CollectionView.ItemsLayout>
+                        <GridItemsLayout Orientation="Vertical" Span="2" HorizontalItemSpacing="10" VerticalItemSpacing="10" />
+                    </CollectionView.ItemsLayout>
+                    <CollectionView.EmptyView>
+                        <Border BackgroundColor="{StaticResource Surface}" Stroke="{StaticResource Outline}"
+                                StrokeThickness="1" StrokeShape="RoundRectangle 18" Padding="16"
+                                VerticalOptions="Start" Margin="0,6,0,0">
+                            <VerticalStackLayout Spacing="4">
+                                <Label Text="Sin playlists en esta vista" FontSize="16" FontAttributes="Bold" />
+                                <Label Text="Crea una playlist nueva para organizar tus canciones favoritas."
+                                       FontSize="13" TextColor="{StaticResource SecondaryText}" />
+                            </VerticalStackLayout>
+                        </Border>
+                    </CollectionView.EmptyView>
+                    <CollectionView.ItemTemplate>
+                        <DataTemplate x:DataType="local:PlaylistCard">
+                            <Border Padding="10" Stroke="#292DE2A8" StrokeThickness="1"
+                                    BackgroundColor="#B80B1D22" StrokeShape="RoundRectangle 16">
+                                <VerticalStackLayout Spacing="6">
+                                    <Border HeightRequest="134" Stroke="#26FFFFFF" StrokeThickness="1"
+                                            StrokeShape="RoundRectangle 12" BackgroundColor="#081A1F">
+                                        <Grid>
+                                            <Image Source="{Binding Artwork}" Aspect="AspectFill" />
+                                            <Border HorizontalOptions="End" VerticalOptions="Start" Margin="7"
+                                                    WidthRequest="28" HeightRequest="28" StrokeThickness="0"
+                                                    StrokeShape="RoundRectangle 14" BackgroundColor="#88040B0E">
+                                                <Label Text="{Binding BadgeGlyph}" FontSize="13"
+                                                       TextColor="{Binding BadgeColor}"
+                                                       HorizontalTextAlignment="Center" VerticalTextAlignment="Center" />
+                                            </Border>
+                                        </Grid>
+                                    </Border>
+                                    <Label Text="{Binding Name}" FontSize="13.5" FontAttributes="Bold"
+                                           MaxLines="1" LineBreakMode="TailTruncation" />
+                                    <Label Text="{Binding CountLabel}" FontSize="11"
+                                           TextColor="#8BA8A5" MaxLines="1" LineBreakMode="TailTruncation" />
+                                </VerticalStackLayout>
+                            </Border>
+                        </DataTemplate>
+                    </CollectionView.ItemTemplate>
+                </CollectionView>
+
+                <CollectionView x:Name="Rows" IsVisible="False" SelectionMode="Single" SelectionChanged="SelectTrack">
+                    <CollectionView.ItemsLayout>
+                        <LinearItemsLayout Orientation="Vertical" ItemSpacing="8" />
+                    </CollectionView.ItemsLayout>
+                    <CollectionView.EmptyView>
+                        <Border BackgroundColor="{StaticResource Surface}" Stroke="{StaticResource Outline}"
+                                StrokeThickness="1" StrokeShape="RoundRectangle 18" Padding="16"
+                                VerticalOptions="Start" Margin="0,6,0,0">
+                            <VerticalStackLayout Spacing="4">
+                                <Label Text="Esta playlist está vacía" FontSize="16" FontAttributes="Bold" />
+                                <Label Text="Pulsa «+ Añadir canción» o marca canciones con el corazón en tu biblioteca."
+                                       FontSize="13" TextColor="{StaticResource SecondaryText}" />
+                            </VerticalStackLayout>
+                        </Border>
+                    </CollectionView.EmptyView>
+                    <CollectionView.ItemTemplate>
+                        <DataTemplate x:DataType="local:PlaylistEntry">
+                            <Border Padding="10,8" Stroke="#292DE2A8" StrokeThickness="1"
+                                    BackgroundColor="#B80B1D22" StrokeShape="RoundRectangle 14"
+                                    MinimumHeightRequest="60">
+                                <Grid ColumnDefinitions="42,*,Auto,Auto" ColumnSpacing="10">
+                                    <Border WidthRequest="42" HeightRequest="42" Stroke="#2625E8A4" StrokeThickness="1"
+                                            StrokeShape="RoundRectangle 10" BackgroundColor="#081A1F"
+                                            VerticalOptions="Center">
+                                        <Image Source="{Binding Artwork}" Aspect="AspectFill" />
+                                    </Border>
+                                    <VerticalStackLayout Grid.Column="1" Spacing="2" VerticalOptions="Center">
+                                        <Label Text="{Binding Title}" FontSize="13.5" FontAttributes="Bold"
+                                               MaxLines="1" LineBreakMode="TailTruncation" />
+                                        <Label Text="{Binding Credits}" FontSize="11.5" TextColor="#8BA8A5"
+                                               MaxLines="1" LineBreakMode="TailTruncation" />
+                                    </VerticalStackLayout>
+                                    <Label Grid.Column="2" Text="{Binding Duration}" FontSize="11"
+                                           TextColor="#8BA8A5" VerticalOptions="Center" />
+                                    <Label Grid.Column="3" Text="⋯" FontSize="16" TextColor="#8BA8A5"
+                                           VerticalOptions="Center" Margin="2,0" />
+                                </Grid>
+                            </Border>
+                        </DataTemplate>
+                    </CollectionView.ItemTemplate>
+                </CollectionView>
+            </Grid>
+
+            <local:MiniPlayer Grid.Row="4" x:Name="Mini" OpenRequested="OpenPlayback" />
+        </Grid>
     </Grid>
 </ContentPage>

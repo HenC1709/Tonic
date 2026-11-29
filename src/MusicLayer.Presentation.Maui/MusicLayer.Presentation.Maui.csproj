@@ -6,8 +6,8 @@
     <SingleProject>true</SingleProject>
     <ApplicationTitle>Tonic</ApplicationTitle>
     <ApplicationId>com.musiclayer.tonic</ApplicationId>
-    <ApplicationDisplayVersion>1.0.14</ApplicationDisplayVersion>
-    <ApplicationVersion>15</ApplicationVersion>
+    <ApplicationDisplayVersion>1.1</ApplicationDisplayVersion>
+    <ApplicationVersion>16</ApplicationVersion>
     <SupportedOSPlatformVersion>33.0</SupportedOSPlatformVersion>
     <EmbedAssembliesIntoApk>true</EmbedAssembliesIntoApk>
     <UseDefaultPublishRuntimeIdentifier>false</UseDefaultPublishRuntimeIdentifier>
@@ -19,22 +19,22 @@
   </PropertyGroup>
   <ItemGroup>
     <MauiImage Include="Resources\Images\sixteenth-notes.svg" Link="sixteenth_notes.svg" TintColor="#25E8A4" />
-    <MauiImage Include="Resources\Images\search.svg" TintColor="#9AB9B5" />
+    <MauiImage Include="Resources\Images\search.svg" TintColor="#8BA8A5" />
     <MauiImage Include="Resources\Images\folder-open.svg" Link="folder_open.svg" TintColor="#25E8A4" />
     <MauiImage Include="Resources\Images\menu.svg" TintColor="#F2F8F7" />
-    <MauiImage Include="Resources\Images\play.svg" TintColor="#9AB9B5" />
-    <MauiImage Include="Resources\Images\audio-lines.svg" Link="audio_lines.svg" TintColor="#9AB9B5" />
-    <MauiImage Include="Resources\Images\list-music.svg" Link="list_music.svg" TintColor="#9AB9B5" />
+    <MauiImage Include="Resources\Images\play.svg" TintColor="#8BA8A5" />
+    <MauiImage Include="Resources\Images\audio-lines.svg" Link="audio_lines.svg" TintColor="#8BA8A5" />
+    <MauiImage Include="Resources\Images\list-music.svg" Link="list_music.svg" TintColor="#8BA8A5" />
     <MauiImage Include="Resources\Images\volume-2.svg" Link="settings_volume.svg" TintColor="#25E8A4" />
-    <MauiImage Include="Resources\Images\settings.svg" TintColor="#9AB9B5" />
+    <MauiImage Include="Resources\Images\settings.svg" TintColor="#8BA8A5" />
     <MauiImage Include="Resources\Images\play.svg" Link="transport_play.svg" TintColor="#041410" />
     <MauiImage Include="Resources\Images\circle-pause.svg" Link="transport_pause.svg" TintColor="#041410" />
-    <MauiImage Include="Resources\Images\circle-chevron-left.svg" Link="circle_chevron_left.svg" TintColor="#9AB9B5" />
-    <MauiImage Include="Resources\Images\circle-chevron-right.svg" Link="circle_chevron_right.svg" TintColor="#9AB9B5" />
-    <MauiImage Include="Resources\Images\shuffle.svg" TintColor="#9AB9B5" />
+    <MauiImage Include="Resources\Images\circle-chevron-left.svg" Link="circle_chevron_left.svg" TintColor="#F2F8F7" />
+    <MauiImage Include="Resources\Images\circle-chevron-right.svg" Link="circle_chevron_right.svg" TintColor="#F2F8F7" />
+    <MauiImage Include="Resources\Images\shuffle.svg" TintColor="#8BA8A5" />
     <MauiImage Include="Resources\Images\repeat.svg" TintColor="#25E8A4" />
     <MauiImage Include="Resources\Images\repeat-1.svg" Link="repeat_one.svg" TintColor="#25E8A4" />
-    <MauiImage Include="Resources\Images\repeat-off.svg" Link="repeat_off.svg" TintColor="#9AB9B5" />
+    <MauiImage Include="Resources\Images\repeat-off.svg" Link="repeat_off.svg" TintColor="#8BA8A5" />
     <PackageReference Include="Microsoft.Maui.Controls" Version="$(MauiVersion)" />
     <ProjectReference Include="..\MusicLayer.Shared\MusicLayer.Shared.csproj" />
   </ItemGroup>

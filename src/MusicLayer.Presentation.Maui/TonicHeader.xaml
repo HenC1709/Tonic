@@ -5,21 +5,28 @@
     <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="8">
         <ImageButton Source="menu.png" Clicked="OpenMenu" SemanticProperties.Description="Abrir menú"
                      WidthRequest="44" HeightRequest="44" Padding="11"
-                     CornerRadius="12" BorderWidth="1" BorderColor="#20483F" BackgroundColor="#0B1D22" />
-        <Grid Grid.Column="1" ColumnDefinitions="Auto,*" ColumnSpacing="7" VerticalOptions="Center">
-            <Border WidthRequest="32" HeightRequest="32" Stroke="#20483F"
-                    StrokeShape="RoundRectangle 9" BackgroundColor="#103832">
-                <Image Source="tonic_desktop.png" Aspect="AspectFit" Margin="2" />
+                     CornerRadius="12" BorderWidth="1" BorderColor="#292DE2A8" BackgroundColor="#B80B1D22" />
+        <Grid Grid.Column="1" ColumnDefinitions="Auto,*" ColumnSpacing="8" VerticalOptions="Center">
+            <Border WidthRequest="34" HeightRequest="34" Stroke="#5925E8A4" StrokeThickness="1"
+                    StrokeShape="RoundRectangle 10" BackgroundColor="#0D3B38">
+                <Image Source="tonic_desktop.png" Aspect="AspectFit" Margin="3" />
             </Border>
-            <Label Grid.Column="1" Text="Tonic" Style="{DynamicResource TonicWordmark}" />
+            <Label Grid.Column="1" VerticalOptions="Center" MaxLines="1" LineBreakMode="TailTruncation">
+                <Label.FormattedText>
+                    <FormattedString>
+                        <Span Text="Tonic" FontSize="20" FontAttributes="Bold" TextColor="#F2F8F7" />
+                        <Span Text="." FontSize="20" FontAttributes="Bold" TextColor="#25E8A4" />
+                    </FormattedString>
+                </Label.FormattedText>
+            </Label>
         </Grid>
         <ImageButton Grid.Column="2" x:Name="SearchAction" Source="search.png" Clicked="OnSearch"
                      SemanticProperties.Description="Buscar en la biblioteca" IsVisible="False"
                      WidthRequest="44" HeightRequest="44" Padding="12"
-                     CornerRadius="12" BorderWidth="1" BorderColor="#20483F" BackgroundColor="#0B1D22" />
-        <Button Grid.Column="3" x:Name="ImportAction" Text="Importar" Clicked="OnImport" IsVisible="False"
-                MinimumWidthRequest="44" MinimumHeightRequest="44" Padding="8,0" FontSize="14"
-                FontAttributes="Bold" CornerRadius="12" ImageSource="folder_open.png" ContentLayout="Left,5"
-                BackgroundColor="#103832" TextColor="#25E8A4" BorderWidth="1" BorderColor="#296454" />
+                     CornerRadius="12" BorderWidth="1" BorderColor="#292DE2A8" BackgroundColor="#B80B1D22" />
+        <Button Grid.Column="3" x:Name="ImportAction" Text="+ Importar" Clicked="OnImport" IsVisible="False"
+                MinimumWidthRequest="44" MinimumHeightRequest="44" Padding="12,0" FontSize="12.5"
+                FontAttributes="Bold" CornerRadius="12"
+                BackgroundColor="#E60D3B38" TextColor="#25E8A4" BorderWidth="1" BorderColor="#5925E8A4" />
     </Grid>
 </ContentView>

@@ -96,11 +96,7 @@
             <!-- Section heading with glowing emerald bar -->
             <Grid Grid.Row="2" ColumnDefinitions="4,*" ColumnSpacing="12" Margin="0,4,0,2">
                 <Border StrokeThickness="0" StrokeShape="RoundRectangle 2" BackgroundColor="{StaticResource Accent}"
-                        Margin="0,2">
-                    <Border.Shadow>
-                        <Shadow Brush="#25E8A4" Offset="0,0" Radius="10" Opacity="0.6" />
-                    </Border.Shadow>
-                </Border>
+                        Margin="0,2" />
                 <VerticalStackLayout Grid.Column="1" Spacing="2">
                     <Label Text="Tu biblioteca" FontSize="25" FontAttributes="Bold"
                            TextColor="{StaticResource PrimaryText}" SemanticProperties.HeadingLevel="Level1" />
@@ -189,7 +185,7 @@
                    FontSize="12" TextColor="{StaticResource SecondaryText}" Margin="2,0" />
 
             <!-- Native RecyclerView track list -->
-            <Grid Grid.Row="6">
+            <Grid Grid.Row="6" IsClippedToBounds="True">
                 <local:LibraryTrackList x:Name="TrackList" ShowRowActions="True"
                                         TrackTapped="PlayTrack" FavoriteTapped="ToggleTrackFavorite"
                                         OptionsTapped="OpenTrackOptions" />

@@ -65,6 +65,10 @@ public partial class SettingsPage : ContentPage
         {
             if (Platform.CurrentActivity is not MainActivity activity) return;
             if (await activity.PickFolderAsync() is not { } folder) return;
+            using (var tree = global::Android.Net.Uri.Parse(folder))
+            {
+                if (tree is not null) AudioDocuments.Keep(tree);
+            }
             MobileSettings.ImportFolder = folder;
             ShowFolder();
         }
@@ -103,18 +107,34 @@ public partial class SettingsPage : ContentPage
     private async void FutureTheme(object? sender, EventArgs e) =>
         await TonicDialog.Alert("Tema de apariencia", "Este tema estará disponible en futuras versiones.", "Cerrar");
 
-    private void TogglePreview(object? sender, EventArgs e)
-    {
-        Preview.IsVisible = !Preview.IsVisible;
-        SettingsScroll.IsVisible = !Preview.IsVisible;
-    }
+    internal bool HasOpenBackState => Preview.IsVisible;
 
-    protected override bool OnBackButtonPressed()
+    internal bool TryHandleBack()
     {
-        if (!Preview.IsVisible) return base.OnBackButtonPressed();
-        TogglePreview(this, EventArgs.Empty);
+        if (!Preview.IsVisible) return false;
+        SetPreviewVisible(false);
         return true;
     }
+
+    internal void ShowStatesPreview() => SetPreviewVisible(true);
+
+    private void TogglePreview(object? sender, EventArgs e) => SetPreviewVisible(!Preview.IsVisible);
+
+    private void SetPreviewVisible(bool show)
+    {
+        Preview.IsVisible = show;
+        SettingsScroll.IsVisible = !show;
+        VisualElement incoming = show ? Preview : SettingsScroll;
+        incoming.CancelAnimations();
+        incoming.Opacity = 0.82;
+        incoming.TranslationY = show ? 12 : -8;
+        _ = Task.WhenAll(
+            incoming.FadeToAsync(1, 180, Easing.CubicOut),
+            incoming.TranslateToAsync(0, 0, 180, Easing.CubicOut));
+        (Shell.Current as AppShell)?.NotifyBackStateChanged();
+    }
+
+    protected override bool OnBackButtonPressed() => TryHandleBack() || base.OnBackButtonPressed();
 
     private void OpenPlayback(object? sender, EventArgs e) => PlaybackRequested?.Invoke(this, e);
     private void SearchLibrary(object? sender, EventArgs e) => SearchRequested?.Invoke(this, e);

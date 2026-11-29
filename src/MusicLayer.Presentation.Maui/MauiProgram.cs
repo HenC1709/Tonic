@@ -16,6 +16,7 @@ public static class MauiProgram
         {
             handlers.AddHandler<LibraryTrackList, LibraryTrackListHandler>();
             handlers.AddHandler<LyricsVerseList, LyricsVerseListHandler>();
+            handlers.AddHandler<AudioSpectrumView, AudioSpectrumViewHandler>();
         });
         builder.Services.AddSingleton<TagLibTrackMetadataReader>();
         builder.Services.AddSingleton<AndroidPlayback>();
@@ -73,8 +74,10 @@ public sealed class App : Microsoft.Maui.Controls.Application
 
     protected override Window CreateWindow(IActivationState? activationState)
     {
-        var window = new Window(services.GetRequiredService<AppShell>());
+        var shell = services.GetRequiredService<AppShell>();
+        var window = new Window(shell);
         window.Stopped += (_, _) => services.GetRequiredService<AndroidPlayback>().Checkpoint();
+        window.Resumed += (_, _) => shell.NotifyAppResumed();
         return window;
     }
 }

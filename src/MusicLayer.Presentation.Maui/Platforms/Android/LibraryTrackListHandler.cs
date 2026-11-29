@@ -89,29 +89,16 @@ internal sealed class LibraryRecyclerView : RecyclerView
         OverScrollMode = OverScrollMode.Never;
         VerticalScrollBarEnabled = true;
         HorizontalScrollBarEnabled = false;
-        ScrollbarFadingEnabled = true;
-        VerticalFadingEdgeEnabled = true;
-        SetFadingEdgeLength((int)Math.Round(26f * density));
-        SetPadding(0, 0, 0, 0);
+        SetClipChildren(true);
+        SetClipToPadding(false);
+        SetPadding(0, 0, 0, (int)Math.Ceiling(12f * density));
         SetItemAnimator(null);
         SetItemViewCacheSize(16);
         GetRecycledViewPool().SetMaxRecycledViews(0, 24);
         SetLayoutManager(layoutManager);
-        AddItemDecoration(new RowSpacingDecoration((int)Math.Round(8f * density), (int)Math.Round(12f * density)));
+        AddItemDecoration(new RowSpacingDecoration((int)Math.Round(8f * density)));
         AddOnScrollListener(new FlingPauseListener(this));
         SetAdapter(adapter);
-        ConfigureScrollbar();
-    }
-
-    private void ConfigureScrollbar()
-    {
-        int width = Math.Max(1, (int)Math.Round(2f * density));
-        var thumb = new GradientDrawable();
-        thumb.SetColor(NativeColor.Argb(170, 37, 232, 164));
-        thumb.SetSize(width, width);
-        thumb.SetCornerRadius(width * 0.5f);
-        VerticalScrollbarThumbDrawable = thumb;
-        ScrollBarSize = width;
     }
 
     public void SetItems(IReadOnlyList<LibraryTrack>? items)
@@ -143,7 +130,13 @@ internal sealed class LibraryRecyclerView : RecyclerView
     public void RefreshVisibleRows()
     {
         for (int i = 0; i < ChildCount; i++)
-            GetChildAt(i)?.Invalidate();
+        {
+            if (GetChildAt(i) is not { } child) continue;
+            if (GetChildViewHolder(child) is LibraryTrackAdapter.RowHolder holder)
+                holder.Row.RefreshFromTrack();
+            else
+                child.Invalidate();
+        }
     }
 
     private void SyncVisibleRows()
@@ -189,13 +182,11 @@ internal sealed class LibraryRecyclerView : RecyclerView
         base.OnMeasure(widthSpec, heightSpec);
     }
 
-    private sealed class RowSpacingDecoration(int spacePx, int bottomPaddingPx) : ItemDecoration
+    private sealed class RowSpacingDecoration(int spacePx) : ItemDecoration
     {
         public override void GetItemOffsets(Rect outRect, NativeView view, RecyclerView parent, State state)
         {
-            int position = parent.GetChildAdapterPosition(view);
-            int bottom = state.ItemCount > 0 && position == state.ItemCount - 1 ? bottomPaddingPx : spacePx;
-            outRect.Set(0, 0, 0, bottom);
+            outRect.Set(0, 0, 0, spacePx);
         }
     }
 
@@ -287,7 +278,7 @@ internal sealed class LibrarySongRowView : NativeView
     private readonly float density;
     private readonly int rowHeightPx;
     private readonly Paint surface = new(PaintFlags.AntiAlias) { Color = NativeColor.Argb(184, 11, 29, 34) };
-    private readonly Paint activeSurface = new(PaintFlags.AntiAlias);
+    private readonly Paint activeSurface = new(PaintFlags.AntiAlias) { Color = NativeColor.Rgb(16, 56, 50) };
     private readonly Paint pressWash = new(PaintFlags.AntiAlias) { Color = NativeColor.Argb(34, 37, 232, 164) };
     private readonly Paint border = new(PaintFlags.AntiAlias);
     private readonly Paint coverBackground = new(PaintFlags.AntiAlias) { Color = NativeColor.Rgb(10, 32, 37) };
@@ -315,6 +306,8 @@ internal sealed class LibrarySongRowView : NativeView
     private string number = "";
     private bool active;
     private bool playing;
+    private float eqEnergy;
+    private long eqLastFrameMs;
     private bool showActions;
     private float lastTouchX = -1f;
     private PressZone pressedZone;
@@ -383,6 +376,18 @@ internal sealed class LibrarySongRowView : NativeView
         Invalidate();
     }
 
+    public void RefreshFromTrack()
+    {
+        if (track is null) return;
+        if (cover is null && track.ArtworkPath is { } path)
+        {
+            cover = LibraryCoverCache.Find(path);
+            if (cover is null)
+                _ = LoadCoverAsync(path, version);
+        }
+        Invalidate();
+    }
+
     public void UpdatePlaybackState(LibraryTrack? activeTrack, bool isPlaying, bool showRowActions)
     {
         if (track is null) return;
@@ -398,6 +403,8 @@ internal sealed class LibrarySongRowView : NativeView
     {
         active = isActive;
         playing = isActive && isPlaying;
+        if (playing) eqLastFrameMs = SystemClock.UptimeMillis();
+        else if (!isActive) eqEnergy = 0f;
         titlePaint.Color = isActive ? NativeColor.Rgb(37, 232, 164) : NativeColor.Rgb(242, 248, 247);
         border.Color = isActive ? NativeColor.Argb(105, 37, 232, 164) : NativeColor.Argb(44, 45, 226, 168);
         coverBorder.Color = isActive ? NativeColor.Argb(96, 37, 232, 164) : NativeColor.Argb(32, 255, 255, 255);
@@ -412,6 +419,8 @@ internal sealed class LibrarySongRowView : NativeView
         credits = "";
         active = false;
         playing = false;
+        eqEnergy = 0f;
+        eqLastFrameMs = 0;
         pressedZone = PressZone.None;
     }
 
@@ -502,8 +511,8 @@ internal sealed class LibrarySongRowView : NativeView
         cardRect.Set(halfStroke, halfStroke, w - halfStroke, h - halfStroke);
         activeSurface.SetShader(new LinearGradient(
             0f, 0f, Math.Max(1f, w), 0f,
-            NativeColor.Argb(52, 37, 232, 164).ToArgb(),
-            NativeColor.Argb(218, 11, 29, 34).ToArgb(),
+            NativeColor.Argb(52, 37, 232, 164),
+            NativeColor.Argb(218, 11, 29, 34),
             Shader.TileMode.Clamp!));
 
         float coverSize = Dp(44);
@@ -590,7 +599,7 @@ internal sealed class LibrarySongRowView : NativeView
         }
 
         float coverCorner = Dp(10);
-        if (cover is { } bitmap)
+        if (cover is { IsRecycled: false } bitmap)
         {
             canvas.DrawBitmap(bitmap, null, destination, bitmapPaint);
         }
@@ -627,12 +636,20 @@ internal sealed class LibrarySongRowView : NativeView
             canvas.DrawCircle(dotsCenterX + dotGap, middle, dotRadius, dotsPaint);
         }
 
-        if (playing && IsAttachedToWindow)
+        if (active && (playing || eqEnergy > 0.01f) && IsAttachedToWindow)
             PostInvalidateOnAnimation();
     }
 
     private void DrawEqualizer(Canvas canvas, float centerX, float middleY)
     {
+        long now = SystemClock.UptimeMillis();
+        float dt = eqLastFrameMs == 0 ? 0.016f : Math.Clamp((now - eqLastFrameMs) / 1000f, 0.004f, 0.05f);
+        eqLastFrameMs = now;
+
+        float target = playing ? 1f : 0f;
+        eqEnergy += (target - eqEnergy) * Math.Min(1f, dt * 7f);
+        if (Math.Abs(target - eqEnergy) < 0.01f) eqEnergy = target;
+
         float barWidth = Dp(2.6f);
         float gap = Dp(2.2f);
         float maxHeight = Dp(14f);
@@ -640,12 +657,12 @@ internal sealed class LibrarySongRowView : NativeView
         float radius = barWidth * 0.5f;
         float startX = centerX - (barWidth * 1.5f + gap);
 
-        double phase = playing ? SystemClock.UptimeMillis() / 135.0 : 0.0;
+        double phase = now / 185.0;
         for (int i = 0; i < 3; i++)
         {
-            float level = playing
-                ? (float)(0.32 + 0.68 * (0.5 + 0.5 * Math.Sin(phase + i * 1.65)))
-                : i switch { 0 => 0.45f, 1 => 0.72f, _ => 0.36f };
+            float rest = i switch { 0 => 0.42f, 1 => 0.68f, _ => 0.34f };
+            float live = (float)(0.28 + 0.72 * (0.5 + 0.5 * Math.Sin(phase + i * 1.75)));
+            float level = rest + (live - rest) * eqEnergy;
             float height = Math.Max(barWidth, maxHeight * level);
             float left = startX + i * (barWidth + gap);
             eqBarRect.Set(left, bottom - height, left + barWidth, bottom);

@@ -1,3 +1,4 @@
+using Android.Animation;
 using Android.Content;
 using Android.Content.Res;
 using Android.Graphics;
@@ -71,7 +72,7 @@ internal sealed class LyricsRecyclerView : RecyclerView
     private readonly LinearLayoutManager layoutManager;
     private readonly LyricsAdapter adapter;
     private readonly VerseEdgeDecoration edgeDecoration;
-    private readonly DecelerateInterpolator scrollInterpolator = new(1.8f);
+    private readonly DecelerateInterpolator scrollInterpolator = new(2.2f);
 
     private IReadOnlyList<LyricRow> sourceRows = [];
     private DisplayVerse[] displayVerses = [];
@@ -101,11 +102,11 @@ internal sealed class LyricsRecyclerView : RecyclerView
 
         NestedScrollingEnabled = false;
         OverScrollMode = OverScrollMode.Never;
-        VerticalScrollBarEnabled = true;
+        VerticalScrollBarEnabled = false;
         HorizontalScrollBarEnabled = false;
-        ScrollbarFadingEnabled = true;
+        SetClipChildren(true);
         VerticalFadingEdgeEnabled = true;
-        SetFadingEdgeLength((int)Math.Round(48f * density));
+        SetFadingEdgeLength((int)Math.Round(64f * density));
         SetPadding(0, 0, 0, 0);
         SetItemAnimator(null);
         SetItemViewCacheSize(12);
@@ -113,18 +114,6 @@ internal sealed class LyricsRecyclerView : RecyclerView
         AddItemDecoration(edgeDecoration);
         AddOnScrollListener(new ManualScrollListener(this));
         SetAdapter(adapter);
-        ConfigureScrollbar();
-    }
-
-    private void ConfigureScrollbar()
-    {
-        int width = Math.Max(1, (int)Math.Round(2f * density));
-        var thumb = new GradientDrawable();
-        thumb.SetColor(NativeColor.Argb(170, 37, 232, 164));
-        thumb.SetSize(width, width);
-        thumb.SetCornerRadius(width * 0.5f);
-        VerticalScrollbarThumbDrawable = thumb;
-        ScrollBarSize = width;
     }
 
     public void SetRows(IReadOnlyList<LyricRow>? rows)
@@ -282,7 +271,7 @@ internal sealed class LyricsRecyclerView : RecyclerView
         {
             int dy = layoutManager.GetDecoratedTop(targetView) - targetTopPx;
             if (Math.Abs(dy) > 2)
-                SmoothScrollBy(0, dy, scrollInterpolator, 340);
+                SmoothScrollBy(0, dy, scrollInterpolator, 400);
         }
         else
         {
@@ -350,7 +339,7 @@ internal sealed class LyricsRecyclerView : RecyclerView
         if (edgeDecoration.BottomSpacerPx != bottomSpacer)
         {
             edgeDecoration.BottomSpacerPx = bottomSpacer;
-            InvalidateItemDecorations();
+            Post(InvalidateItemDecorations);
         }
 
         if (activeDisplayIndex >= 0 && followedDisplayIndex != activeDisplayIndex)
@@ -470,10 +459,12 @@ internal sealed class LyricVerseRowView : FrameLayout
     private readonly float density;
     private readonly GlowAccentBar accentBar;
     private readonly TextView label;
-    private readonly DecelerateInterpolator enterInterpolator = new(1.6f);
+    private readonly DecelerateInterpolator enterInterpolator = new(2.0f);
+    private ValueAnimator? colorAnimator;
 
     private LyricRow? row;
     private VerseVisualState currentState = VerseVisualState.Future;
+    private NativeColor displayedColor = FutureDimInk;
     private bool currentDim = true;
     private bool bound;
 
@@ -535,6 +526,8 @@ internal sealed class LyricVerseRowView : FrameLayout
 
     public void Unbind()
     {
+        colorAnimator?.Cancel();
+        colorAnimator = null;
         accentBar.Animate()?.Cancel();
         label.Animate()?.Cancel();
         row = null;
@@ -546,32 +539,55 @@ internal sealed class LyricVerseRowView : FrameLayout
         if (bound && state == currentState && dimInactive == currentDim) return;
 
         bool becomingActive = state == VerseVisualState.Active && currentState != VerseVisualState.Active;
+        bool leavingActive = state != VerseVisualState.Active && currentState == VerseVisualState.Active;
         currentState = state;
         currentDim = dimInactive;
 
+        colorAnimator?.Cancel();
+        colorAnimator = null;
         accentBar.Animate()?.Cancel();
         label.Animate()?.Cancel();
+
+        NativeColor targetColor = state == VerseVisualState.Active
+            ? ActiveInk
+            : ResolveInactiveColor(state, dimInactive);
 
         if (state == VerseVisualState.Active)
         {
             label.SetTextSize(ComplexUnitType.Sp, 22f);
-            label.SetTextColor(ActiveInk);
             label.SetShadowLayer(12f * density, 0f, 0f, ActiveGlow);
+            label.PivotX = 0f;
 
             if (animate && becomingActive)
             {
+                AnimateTextColor(displayedColor, targetColor, 280);
                 label.TranslationX = -4f * density;
-                label.Alpha = 0.78f;
-                label.Animate()?.TranslationX(0f).Alpha(1f).SetDuration(240).SetInterpolator(enterInterpolator).Start();
+                label.ScaleX = 0.96f;
+                label.ScaleY = 0.96f;
+                label.Animate()?
+                    .TranslationX(0f)
+                    .ScaleX(1f)
+                    .ScaleY(1f)
+                    .SetDuration(280)
+                    .SetInterpolator(enterInterpolator)
+                    .Start();
 
                 accentBar.Alpha = 0f;
-                accentBar.ScaleY = 0.25f;
-                accentBar.Animate()?.Alpha(1f).ScaleY(1f).SetDuration(240).SetInterpolator(enterInterpolator).Start();
+                accentBar.ScaleY = 0.15f;
+                accentBar.Animate()?
+                    .Alpha(1f)
+                    .ScaleY(1f)
+                    .SetDuration(280)
+                    .SetInterpolator(enterInterpolator)
+                    .Start();
             }
             else
             {
+                displayedColor = targetColor;
+                label.SetTextColor(targetColor);
                 label.TranslationX = 0f;
-                label.Alpha = 1f;
+                label.ScaleX = 1f;
+                label.ScaleY = 1f;
                 accentBar.Alpha = 1f;
                 accentBar.ScaleY = 1f;
             }
@@ -580,19 +596,55 @@ internal sealed class LyricVerseRowView : FrameLayout
 
         label.SetTextSize(ComplexUnitType.Sp, 17f);
         label.SetShadowLayer(0f, 0f, 0f, NativeColor.Transparent);
-        label.SetTextColor(ResolveInactiveColor(state, dimInactive));
         label.TranslationX = 0f;
-        label.Alpha = 1f;
+        label.ScaleX = 1f;
+        label.ScaleY = 1f;
+
+        if (animate && (leavingActive || displayedColor != targetColor))
+        {
+            AnimateTextColor(displayedColor, targetColor, 260);
+        }
+        else
+        {
+            displayedColor = targetColor;
+            label.SetTextColor(targetColor);
+        }
 
         if (animate && accentBar.Alpha > 0.01f)
         {
-            accentBar.Animate()?.Alpha(0f).ScaleY(0.25f).SetDuration(180).Start();
+            accentBar.Animate()?.Alpha(0f).ScaleY(0.15f).SetDuration(220).SetInterpolator(enterInterpolator).Start();
         }
         else
         {
             accentBar.Alpha = 0f;
-            accentBar.ScaleY = 0.25f;
+            accentBar.ScaleY = 0.15f;
         }
+    }
+
+    private void AnimateTextColor(NativeColor from, NativeColor to, long durationMs)
+    {
+        if (from == to)
+        {
+            label.SetTextColor(to);
+            return;
+        }
+
+        var animator = ValueAnimator.OfFloat(0f, 1f)!;
+        animator.SetDuration(durationMs);
+        animator.SetInterpolator(enterInterpolator);
+        animator.Update += (_, e) =>
+        {
+            float t = (float)e.Animation.AnimatedValue!;
+            var blended = NativeColor.Argb(
+                (int)(from.A + (to.A - from.A) * t),
+                (int)(from.R + (to.R - from.R) * t),
+                (int)(from.G + (to.G - from.G) * t),
+                (int)(from.B + (to.B - from.B) * t));
+            displayedColor = blended;
+            label.SetTextColor(blended);
+        };
+        colorAnimator = animator;
+        animator.Start();
     }
 
     private static NativeColor ResolveInactiveColor(VerseVisualState state, bool dimInactive)
