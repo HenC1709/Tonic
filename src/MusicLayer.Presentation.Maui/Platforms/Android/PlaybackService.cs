@@ -85,7 +85,7 @@ public sealed class PlaybackService : Service
         }
 
         var state = playback.IsPlaying ? PlaybackStateCode.Playing
-            : playback.IsPreparing ? PlaybackStateCode.Buffering : PlaybackStateCode.Paused;
+            : playback.CanPause ? PlaybackStateCode.Buffering : PlaybackStateCode.Paused;
         using var builder = new PlaybackState.Builder();
         builder.SetActions(PlaybackState.ActionPlay | PlaybackState.ActionPause | PlaybackState.ActionPlayPause
             | PlaybackState.ActionSkipToPrevious | PlaybackState.ActionSkipToNext | PlaybackState.ActionSeekTo | PlaybackState.ActionStop);
@@ -109,8 +109,8 @@ public sealed class PlaybackService : Service
         using var openApp = PendingIntent.GetActivity(this, 0, open, PendingIntentFlags.Immutable | PendingIntentFlags.UpdateCurrent);
         builder.SetContentIntent(openApp);
         AddAction(builder, "tonic.previous", "Anterior", global::Android.Resource.Drawable.IcMediaPrevious, 1);
-        AddAction(builder, "tonic.toggle", playback.IsPlaying ? "Pausar" : "Reproducir",
-            playback.IsPlaying ? global::Android.Resource.Drawable.IcMediaPause : global::Android.Resource.Drawable.IcMediaPlay, 2);
+        AddAction(builder, "tonic.toggle", playback.CanPause ? "Pausar" : "Reproducir",
+            playback.CanPause ? global::Android.Resource.Drawable.IcMediaPause : global::Android.Resource.Drawable.IcMediaPlay, 2);
         AddAction(builder, "tonic.next", "Siguiente", global::Android.Resource.Drawable.IcMediaNext, 3);
         using var style = new Notification.MediaStyle();
         style.SetMediaSession(session.SessionToken);

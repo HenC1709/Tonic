@@ -1,3 +1,5 @@
+using System.Diagnostics;
+using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -76,6 +78,29 @@ public partial class NowPlayingView : UserControl
     private void ImportFolder(object sender, RoutedEventArgs e) => ImportRequested?.Invoke(this, e);
     private void OpenLyrics(object sender, RoutedEventArgs e) => LyricsRequested?.Invoke(this, e);
 
+    private void OpenMoreOptions(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button { ContextMenu: { } menu } button)
+        {
+            menu.PlacementTarget = button;
+            menu.IsOpen = true;
+        }
+    }
+
+    private void OpenFileLocation(object sender, RoutedEventArgs e)
+    {
+        var path = Model?.CoverSong?.FilePath;
+        if (!string.IsNullOrWhiteSpace(path) && File.Exists(path))
+            Process.Start("explorer.exe", $"/select,\"{path}\"");
+    }
+
+    private void CopyFilePath(object sender, RoutedEventArgs e)
+    {
+        var path = Model?.CoverSong?.FilePath;
+        if (!string.IsNullOrWhiteSpace(path))
+            Clipboard.SetText(path);
+    }
+
     private async void TogglePlayback(object sender, RoutedEventArgs e)
     {
         if (Model is { } model) await model.TogglePlaybackAsync();
@@ -110,27 +135,4 @@ public partial class NowPlayingView : UserControl
         if (sender is Image { IsLoaded: true } image) RefreshThumbnail(image);
     }
     private void RefreshThumbnail(Image image) => thumbnails.Refresh(image, Model, (ImageSource)Resources["LibraryArtwork"]);
-
-    private void OpenMoreOptions(object sender, RoutedEventArgs e)
-    {
-        if (MoreActions.ContextMenu is { } menu)
-        {
-            menu.PlacementTarget = MoreActions;
-            menu.IsOpen = true;
-        }
-    }
-
-    private void OpenFileLocation(object sender, RoutedEventArgs e)
-    {
-        var path = Model?.CoverSong?.FilePath;
-        if (!string.IsNullOrWhiteSpace(path) && System.IO.File.Exists(path))
-            System.Diagnostics.Process.Start("explorer.exe", $"/select,\"{path}\"");
-    }
-
-    private void CopyFilePath(object sender, RoutedEventArgs e)
-    {
-        var path = Model?.CoverSong?.FilePath;
-        if (!string.IsNullOrWhiteSpace(path))
-            Clipboard.SetText(path);
-    }
 }

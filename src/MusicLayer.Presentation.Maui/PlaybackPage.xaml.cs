@@ -4,25 +4,6 @@ using MusicLayer.Domain.Entities;
 
 namespace MusicLayer.Presentation.Maui;
 
-public sealed class PlaybackQueueRow(LibraryTrack track) : BindableObject
-{
-    public LibraryTrack Track { get; } = track;
-    public string Title => Track.Title;
-    public string Credits => Track.Credits;
-    public string Artwork => Track.ArtworkPath ?? "sixteenth_notes.png";
-    public string Duration => Track.Row.DurationText;
-    public bool IsCurrent
-    {
-        get;
-        internal set
-        {
-            if (field == value) return;
-            field = value;
-            OnPropertyChanged();
-        }
-    }
-}
-
 public partial class PlaybackPage : ContentPage
 {
     private readonly AndroidPlayback playback;
@@ -32,9 +13,6 @@ public partial class PlaybackPage : ContentPage
     private CancellationTokenSource? artworkRequest;
     private bool seeking;
     private bool updatingPosition;
-    private IReadOnlyList<LibraryTrack>? displayedQueue;
-    private PlaybackQueueRow[] queueRows = [];
-    private PlaybackQueueRow? activeQueueRow;
     internal event EventHandler? LibraryRequested;
     internal event EventHandler? LyricsRequested;
 
@@ -93,32 +71,14 @@ public partial class PlaybackPage : ContentPage
             AudioInfo.IsVisible = track is not null;
             TechnicalInfo.Text = DescribeAudio(track?.Row.Song.Metadata);
         }
-        bool queueChanged = !ReferenceEquals(displayedQueue, playback.Queue);
-        if (queueChanged)
-        {
-            displayedQueue = playback.Queue;
-            queueRows = displayedQueue.Select(item => new PlaybackQueueRow(item)).ToArray();
-            QueueList.ItemsSource = queueRows;
-            QueueSummary.Text = queueRows.Length switch
-            {
-                0 => "",
-                1 => "1 canción",
-                _ => $"{queueRows.Length:N0} canciones"
-            };
-        }
-
-        if (queueChanged || !ReferenceEquals(activeQueueRow?.Track, track))
-        {
-            activeQueueRow?.IsCurrent = false;
-            activeQueueRow = Array.Find(queueRows, item => ReferenceEquals(item.Track, track));
-            activeQueueRow?.IsCurrent = true;
-        }
-
-        EmptyQueue.IsVisible = playback.Queue.Count == 0;
+        if (!ReferenceEquals(QueueList.Items, playback.Queue)) QueueList.Items = playback.Queue;
+        QueueList.ActiveTrack = track;
+        if (playback.Queue.Count == 0) QueuePanel.IsVisible = false;
+        UpdateQueueButton();
         Transport.IsEnabled = track is not null;
         PlaybackIndicator.IsVisible = playback.IsPlaying;
         PlaybackHeading.Text = playback.IsPlaying ? "Reproducción activa" : "Reproducción";
-        bool playing = playback.IsPlaying || playback.IsPreparing;
+        bool playing = playback.CanPause;
         PlayButton.Source = playing ? "transport_pause.png" : "transport_play.png";
         SemanticProperties.SetDescription(PlayButton, playing ? "Pausar" : "Reproducir");
         ShuffleButton.BackgroundColor = Color.FromArgb(playback.Shuffle ? "#14564A" : "#0B1D22");
@@ -185,12 +145,27 @@ public partial class PlaybackPage : ContentPage
         return $"{(int)time.TotalMinutes}:{time.Seconds:00}";
     }
 
-    private void SelectTrack(object? sender, SelectionChangedEventArgs e)
+    private void ToggleQueue(object? sender, EventArgs e)
     {
-        if (e.CurrentSelection.FirstOrDefault() is not PlaybackQueueRow item) return;
-        QueueList.SelectedItem = null;
-        playback.PlayQueued(item.Track);
+        QueuePanel.IsVisible = !QueuePanel.IsVisible;
+        UpdateQueueButton();
     }
+
+    private void UpdateQueueButton()
+    {
+        PlayerPanel.IsVisible = !QueuePanel.IsVisible;
+        QueueButton.Text = QueuePanel.IsVisible ? "Volver a reproducción" : $"Cola de reproducción · {playback.Queue.Count}";
+        QueueButton.IsEnabled = playback.Queue.Count > 0;
+    }
+
+    protected override bool OnBackButtonPressed()
+    {
+        if (!QueuePanel.IsVisible) return base.OnBackButtonPressed();
+        ToggleQueue(this, EventArgs.Empty);
+        return true;
+    }
+
+    private void SelectTrack(object? sender, LibraryTrack track) => playback.PlayQueued(track);
 
     private void StartSeek(object? sender, EventArgs e) => seeking = true;
     private void CompleteSeek(object? sender, EventArgs e)

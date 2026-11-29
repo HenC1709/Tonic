@@ -16,6 +16,7 @@ public partial class LyricsPage : ContentPage
     private LibraryTrack? displayedTrack;
     private long followAfter;
     private int followedIndex = -1;
+    private bool followQueued;
     private int shownSecond = -1;
     private bool importing;
 
@@ -99,17 +100,58 @@ public partial class LyricsPage : ContentPage
             ReadingHint.Text = $"Tocá un verso para saltar en la canción ({second / 60}:{second % 60:00})";
         }
 
-        int index = model.ActiveLineIndex;
-        if (VerseList.Height <= 0 || Environment.TickCount64 < followAfter || index < 0 || index == followedIndex) return;
-        VerseList.ScrollTo(index, position: ScrollToPosition.Start, animate: followedIndex >= 0 && index == followedIndex + 1);
-        followedIndex = index;
+        FollowActive();
     }
+
+    private void FollowActive()
+    {
+        if (followQueued || !CanFollow()) return;
+        followQueued = true;
+        Dispatcher.Dispatch(() =>
+        {
+            followQueued = false;
+            if (!CanFollow() || VerseList.Handler?.PlatformView is not RecyclerView list ||
+                list.GetLayoutManager() is not { } layout) return;
+
+            int index = model.ActiveLineIndex;
+            list.StopScroll();
+            int viewport = list.Height - list.PaddingTop - list.PaddingBottom;
+            if (layout.FindViewByPosition(index) is { } verse)
+            {
+                int readingOffset = Math.Clamp((int)(viewport * .38), 0, Math.Max(0, viewport - verse.Height));
+                int delta = layout.GetDecoratedTop(verse) - list.PaddingTop - readingOffset;
+                if (Math.Abs(delta) > 1) list.SmoothScrollBy(0, delta);
+            }
+            else
+            {
+                VerseList.ScrollTo(model.Rows[index], position: ScrollToPosition.Center,
+                    animate: followedIndex >= 0 && Math.Abs(index - followedIndex) <= 2);
+            }
+            followedIndex = index;
+        });
+    }
+
+    private bool CanFollow() => model.IsOpen && VerseList.IsVisible && VerseList.Height > 0 &&
+        Environment.TickCount64 >= followAfter && model.ActiveLineIndex >= 0 && model.ActiveLineIndex != followedIndex;
 
     private void ReadVersesManually(object? sender, ItemsViewScrolledEventArgs e)
     {
         if (VerseList.Handler?.PlatformView is not RecyclerView { ScrollState: RecyclerView.ScrollStateDragging }) return;
         followAfter = Environment.TickCount64 + 6000;
         followedIndex = -1;
+    }
+
+    private void StyleLyricsScrollbar(object? sender, EventArgs e)
+    {
+        if (sender is not VisualElement { Handler.PlatformView: global::Android.Views.View view }) return;
+        float density = view.Resources?.DisplayMetrics?.Density ?? 1f;
+        int width = Math.Max(1, (int)Math.Round(2 * density));
+        using var thumb = new global::Android.Graphics.Drawables.GradientDrawable();
+        thumb.SetColor(global::Android.Graphics.Color.ParseColor("#25E8A4"));
+        thumb.SetSize(width, width);
+        thumb.SetCornerRadius(width / 2f);
+        view.VerticalScrollbarThumbDrawable = thumb;
+        view.ScrollBarSize = width;
     }
 
     private async void SeekToVerse(object? sender, EventArgs e)
@@ -122,6 +164,11 @@ public partial class LyricsPage : ContentPage
 
     private void OnLyricsChanged(object? sender, PropertyChangedEventArgs e)
     {
+        if (e.PropertyName == nameof(LyricsViewModel.ActiveLineIndex))
+        {
+            FollowActive();
+            return;
+        }
         if (e.PropertyName is not (nameof(LyricsViewModel.Status) or nameof(LyricsViewModel.CanRetry))) return;
         var kind = model.DocumentKind;
         bool synchronized = kind == LyricsDocumentKind.Synchronized;

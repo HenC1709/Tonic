@@ -21,6 +21,7 @@ public sealed class AndroidPlayback
     public LibraryTrack? Current => index >= 0 && index < Queue.Count ? Queue[index] : null;
     public bool IsPlaying => ready && player?.IsPlaying == true;
     public bool IsPreparing => preparing;
+    public bool CanPause => IsPlaying || (preparing && playWhenReady);
     public int Position => ready ? player?.CurrentPosition ?? 0 : 0;
     public int Duration => ready ? Math.Max(0, player?.Duration ?? 0) : 0;
     public bool Shuffle { get; private set; }
@@ -54,7 +55,7 @@ public sealed class AndroidPlayback
 
     public void Toggle()
     {
-        if (IsPlaying || preparing) Pause();
+        if (CanPause) Pause();
         else Resume();
     }
 
@@ -166,6 +167,7 @@ public sealed class AndroidPlayback
                 if (playWhenReady && RequestFocus()) media.Start();
                 Notify();
             };
+            media.SeekComplete += (_, _) => { if (player == media) Notify(); };
             media.Completion += (_, _) => { if (player == media) Advance(completed: true); };
             media.Error += (_, args) =>
             {

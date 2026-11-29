@@ -97,7 +97,7 @@ La variante activa usa la inercia y el indicador vertical estándar de Android. 
 
 ## 4. Ajustes al roadmap
 - **Tarea 1:** cambiar *"Mantener el CollectionView con bindings compilados"* por *"Lista nativa `LibraryTrackList` (`RecyclerView`)"*.
-- **Tarea 7:** mantener la validación del scroll **con una biblioteca grande (1000+ canciones)** y de las miniaturas de 300 × 300 px. Con 118 canciones no está validado.
+- **Tarea 7:** persistencia del acceso al audio y de la sesión, y revisión visual frente a los PNG de Guide.
 
 ## 5. Reglas para las Tareas 2 a 7
 1. Revisar dependencias de rendimiento antes de ejecutar; no diferir optimizaciones que afecten las pruebas diarias del APK.
@@ -108,5 +108,5 @@ La variante activa usa la inercia y el indicador vertical estándar de Android. 
 - [ ] Sacar de git `MusicLayer.Presentation.Maui.zip` y la configuración personal de `.vscode/` (`settings.json` con rutas de usuario, `jdt.prefs`).
 - [ ] Bajar la capacidad de la caché de portadas antes de pasar a miniaturas de 300 px (256 × 300 px ≈ 90 MB).
 - [ ] Confirmar `SupportedOSPlatformVersion = 33` (solo Android 13+).
-- [ ] Validar el scroll con 1000+ canciones.
+- [ ] Comparar las pantallas de Android con los PNG y ajustar los detalles visuales.
 - [ ] Opcional: prueba A/B de Release con `CollectionView` contra Release con `RecyclerView`, para saber si el `RecyclerView` era necesario.

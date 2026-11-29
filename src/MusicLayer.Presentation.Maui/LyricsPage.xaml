@@ -52,9 +52,9 @@
                 </Grid>
             </Grid>
         </Border>
-        <Grid Grid.Row="2" Margin="0,8,0,0" IsClippedToBounds="True">
+        <Grid Grid.Row="2" Margin="0,16,0,0" IsClippedToBounds="True">
             <CollectionView x:Name="VerseList" ItemsSource="{Binding Rows}" SelectionMode="None" IsVisible="False"
-                            Scrolled="ReadVersesManually">
+                            HandlerChanged="StyleLyricsScrollbar" Scrolled="ReadVersesManually">
                 <CollectionView.ItemTemplate>
                     <DataTemplate x:DataType="lyrics:LyricRow">
                         <Grid ColumnDefinitions="3,*" ColumnSpacing="13" Margin="8,0,3,0" MinimumHeightRequest="44">
@@ -65,7 +65,7 @@
                             </Grid.Triggers>
                             <BoxView Color="#25E8A4" IsVisible="{Binding IsActive}" Margin="0,2" />
                             <Label Grid.Column="1" Text="{Binding Text}" InputTransparent="True"
-                                   TextColor="#6D8987" FontSize="17" FontAttributes="Bold"
+                                   TextColor="#6D8987" FontSize="22" Scale="0.80" AnchorX="0" FontAttributes="Bold"
                                    VerticalOptions="Center" Margin="0,5" LineBreakMode="WordWrap">
                                 <Label.Triggers>
                                     <DataTrigger TargetType="Label" Binding="{Binding Emphasis}" Value="{x:Static lyrics:LyricEmphasis.Nearby}">
@@ -73,7 +73,7 @@
                                     </DataTrigger>
                                     <DataTrigger TargetType="Label" Binding="{Binding IsActive}" Value="True">
                                         <Setter Property="TextColor" Value="#F2F8F7" />
-                                        <Setter Property="FontSize" Value="22" />
+                                        <Setter Property="Scale" Value="1" />
                                     </DataTrigger>
                                 </Label.Triggers>
                             </Label>
@@ -83,7 +83,7 @@
                     </DataTemplate>
                 </CollectionView.ItemTemplate>
             </CollectionView>
-            <ScrollView x:Name="PlainLyrics" IsVisible="False">
+            <ScrollView x:Name="PlainLyrics" IsVisible="False" HandlerChanged="StyleLyricsScrollbar">
                 <Label Text="{Binding PlainText}" TextColor="#C3D5D2" FontSize="17" LineHeight="1.4" Margin="12,4" />
             </ScrollView>
             <ScrollView x:Name="StatePanel">
@@ -116,6 +116,6 @@
         </Grid>
         <Label Grid.Row="3" x:Name="ReadingHint" FontSize="11" TextColor="#789894"
                HorizontalTextAlignment="Center" Margin="0,0,0,2" IsVisible="False" />
-        <local:MiniPlayer Grid.Row="4" x:Name="MiniPlayer" OpenRequested="OpenPlayback" />
+        <local:MiniPlayer Grid.Row="4" x:Name="MiniPlayer" ShowTrackControls="True" OpenRequested="OpenPlayback" />
     </Grid>
 </ContentPage>
