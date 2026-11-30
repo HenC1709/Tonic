@@ -3,6 +3,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              xmlns:local="clr-namespace:MusicLayer.Presentation.Maui"
              x:Class="MusicLayer.Presentation.Maui.PlaybackPage" Title="Reproducción"
+             Shell.TabBarIsVisible="False"
              BackgroundColor="#050D10" SafeAreaEdges="All">
     <ContentPage.Resources>
         <Style x:Key="GlassTransport" TargetType="ImageButton">
@@ -94,7 +95,7 @@
                         <Button Text="⌄" Clicked="ReturnToLibrary" WidthRequest="44" HeightRequest="44"
                                 Padding="0" FontSize="20" CornerRadius="12" TextColor="#8BA8A5"
                                 BackgroundColor="#B80B1D22" BorderColor="#292DE2A8" BorderWidth="1"
-                                SemanticProperties.Description="Volver a Biblioteca" />
+                                SemanticProperties.Description="Volver" />
                         <HorizontalStackLayout Grid.Column="1" Spacing="6" HorizontalOptions="Center" VerticalOptions="Center">
                             <BoxView x:Name="PlaybackIndicator" Color="#25E8A4" WidthRequest="6" HeightRequest="6"
                                      CornerRadius="3" VerticalOptions="Center" IsVisible="False" />
@@ -204,6 +205,78 @@
                                     Style="{StaticResource QuickPill}" />
                         </HorizontalStackLayout>
                     </ScrollView>
+
+                    <!-- Spotify-style compact live lyrics preview card -->
+                    <Grid x:Name="MiniLyricsCard" IsVisible="False" Margin="0,4,0,0">
+                        <Border Stroke="#4D25E8A4" StrokeThickness="1" StrokeShape="RoundRectangle 20"
+                                Padding="16,14" InputTransparent="True">
+                            <Border.Background>
+                                <LinearGradientBrush StartPoint="0,0" EndPoint="0.4,1">
+                                    <GradientStop Color="#E6103A38" Offset="0" />
+                                    <GradientStop Color="#DC0B2629" Offset="0.52" />
+                                    <GradientStop Color="#D4081A1F" Offset="1" />
+                                </LinearGradientBrush>
+                            </Border.Background>
+                            <VerticalStackLayout Spacing="10">
+                                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
+                                    <BoxView Color="#25E8A4" WidthRequest="4" HeightRequest="16" CornerRadius="2"
+                                             VerticalOptions="Center" />
+                                    <HorizontalStackLayout Grid.Column="1" Spacing="7" VerticalOptions="Center">
+                                        <Label Text="Letras" FontSize="15" FontAttributes="Bold" TextColor="#F2F8F7"
+                                               VerticalOptions="Center" />
+                                        <Border BackgroundColor="#2425E8A4" StrokeThickness="0"
+                                                StrokeShape="RoundRectangle 5" Padding="6,2" VerticalOptions="Center">
+                                            <Label x:Name="MiniLyricsBadge" Text="SÍNCRONAS" FontSize="8.5"
+                                                   FontAttributes="Bold" TextColor="#25E8A4" CharacterSpacing="0.5" />
+                                        </Border>
+                                    </HorizontalStackLayout>
+                                    <Border Grid.Column="2" BackgroundColor="#2025E8A4" Stroke="#4D25E8A4"
+                                            StrokeThickness="1" StrokeShape="RoundRectangle 12" Padding="9,4"
+                                            VerticalOptions="Center">
+                                        <Label Text="Abrir ↗" FontSize="10.5" FontAttributes="Bold"
+                                               TextColor="#25E8A4" />
+                                    </Border>
+                                </Grid>
+
+                                <VerticalStackLayout x:Name="MiniLyricsPreview" Spacing="6" Margin="0,2,0,2">
+                                    <Label x:Name="MiniLyricPrev" FontSize="13.5" FontAttributes="Bold"
+                                           TextColor="#66B8CECB" MaxLines="2" LineBreakMode="TailTruncation"
+                                           IsVisible="False" />
+                                    <Grid x:Name="MiniLyricActiveRow" ColumnDefinitions="3,*" ColumnSpacing="9"
+                                          IsVisible="False">
+                                        <BoxView Color="#25E8A4" CornerRadius="1.5" Margin="0,3" />
+                                        <Label Grid.Column="1" x:Name="MiniLyricActive" FontSize="17"
+                                               FontAttributes="Bold" TextColor="#F2F8F7" LineHeight="1.2"
+                                               MaxLines="3" LineBreakMode="TailTruncation" />
+                                    </Grid>
+                                    <Label x:Name="MiniLyricNext1" FontSize="14.5" FontAttributes="Bold"
+                                           TextColor="#A6CFE2DF" MaxLines="2" LineBreakMode="TailTruncation"
+                                           IsVisible="False" />
+                                    <Label x:Name="MiniLyricNext2" FontSize="13.5" TextColor="#598BA8A5"
+                                           MaxLines="2" LineBreakMode="TailTruncation" IsVisible="False" />
+                                </VerticalStackLayout>
+
+                                <HorizontalStackLayout x:Name="MiniLyricsStateRow" Spacing="8" Margin="0,2,0,2"
+                                                       IsVisible="False">
+                                    <ActivityIndicator x:Name="MiniLyricsLoading" Color="#25E8A4"
+                                                       WidthRequest="16" HeightRequest="16" IsVisible="False"
+                                                       VerticalOptions="Center" />
+                                    <Label x:Name="MiniLyricsStateText" FontSize="13" TextColor="#8BA8A5"
+                                           LineBreakMode="WordWrap" VerticalOptions="Center" />
+                                </HorizontalStackLayout>
+
+                                <BoxView Color="#242DE2A8" HeightRequest="1" />
+                                <Grid ColumnDefinitions="*,Auto">
+                                    <Label Text="Toca para ver la letra completa" FontSize="11.5" FontAttributes="Bold"
+                                           TextColor="#25E8A4" VerticalOptions="Center" />
+                                    <Label Grid.Column="1" Text="›" FontSize="17" TextColor="#25E8A4"
+                                           VerticalOptions="Center" />
+                                </Grid>
+                            </VerticalStackLayout>
+                        </Border>
+                        <Button Clicked="OpenLyrics" BackgroundColor="Transparent" MinimumHeightRequest="44"
+                                Padding="0" SemanticProperties.Description="Abrir letras completas" />
+                    </Grid>
 
                     <!-- Inline "A continuación" glass queue card matching Prototipo_MAUI.html -->
                     <Border x:Name="UpNextCard" IsVisible="False" BackgroundColor="#B80B1D22" Stroke="#292DE2A8"

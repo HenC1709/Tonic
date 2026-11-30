@@ -302,11 +302,8 @@ public partial class PlaylistsPage : ContentPage
         if (entries.FirstOrDefault(entry => entry.Track is not null)?.Track is { } first) StartPlayback(first);
     }
 
-    private void StartPlayback(LibraryTrack track)
-    {
+    private void StartPlayback(LibraryTrack track) =>
         playback.Play(entries.Select(entry => entry.Track).OfType<LibraryTrack>().ToArray(), track);
-        OpenPlayback(this, EventArgs.Empty);
-    }
 
     private void OpenPlayback(object? sender, EventArgs e) => PlaybackRequested?.Invoke(this, e);
     private void SearchLibrary(object? sender, EventArgs e) => SearchRequested?.Invoke(this, e);

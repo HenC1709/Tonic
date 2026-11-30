@@ -1,7 +1,11 @@
+using System.ComponentModel;
 using Microsoft.Maui.Controls.Shapes;
+using MusicLayer.Application.Abstractions;
+using MusicLayer.Application.UseCases.Lyrics;
 using MusicLayer.Domain.Entities;
 using MusicLayer.Presentation.Maui.Platforms.Android;
 using MusicLayer.Shared.Metadata;
+using MusicLayer.Shared.ViewModels;
 
 namespace MusicLayer.Presentation.Maui;
 
@@ -10,11 +14,14 @@ public partial class PlaybackPage : ContentPage
     private readonly AndroidPlayback playback;
     private readonly TagLibTrackMetadataReader metadata;
     private readonly MobilePlaylists collections;
+    private readonly LyricsViewModel lyricsModel;
     private readonly IDispatcherTimer clock;
     private LibraryTrack? displayedTrack;
+    private LibraryTrack? miniLyricsTrack;
     private IReadOnlyList<LibraryTrack>? renderedQueue;
     private LibraryTrack? renderedUpNextCurrent;
     private CancellationTokenSource? artworkRequest;
+    private int lastMiniLyricIndex = int.MinValue;
     private bool seeking;
     private bool updatingPosition;
 
@@ -23,21 +30,24 @@ public partial class PlaybackPage : ContentPage
     internal event EventHandler? SearchRequested;
     internal event EventHandler? ImportRequested;
 
-    public PlaybackPage(AndroidPlayback playback, TagLibTrackMetadataReader metadata, MobilePlaylists collections)
+    public PlaybackPage(AndroidPlayback playback, TagLibTrackMetadataReader metadata, MobilePlaylists collections, LoadTrackLyrics loadLyrics)
     {
         InitializeComponent();
         this.playback = playback;
         this.metadata = metadata;
         this.collections = collections;
+        lyricsModel = new LyricsViewModel(loadLyrics, _ => Task.CompletedTask);
         Favorite.Connect(playback, collections);
         clock = Dispatcher.CreateTimer();
-        clock.Interval = TimeSpan.FromMilliseconds(250);
+        clock.Interval = TimeSpan.FromMilliseconds(200);
         clock.Tick += (_, _) => UpdatePosition();
     }
 
     protected override void OnAppearing()
     {
         base.OnAppearing();
+        lyricsModel.PropertyChanged += OnMiniLyricsChanged;
+        lyricsModel.IsOpen = true;
         playback.Changed += Refresh;
         Refresh(this, EventArgs.Empty);
         clock.Start();
@@ -48,6 +58,10 @@ public partial class PlaybackPage : ContentPage
         clock.Stop();
         Spectrum.IsPlaying = false;
         playback.Changed -= Refresh;
+        lyricsModel.PropertyChanged -= OnMiniLyricsChanged;
+        lyricsModel.IsOpen = false;
+        miniLyricsTrack = null;
+        lastMiniLyricIndex = int.MinValue;
         if (artworkRequest is not null)
         {
             artworkRequest.Cancel();
@@ -137,6 +151,15 @@ public partial class PlaybackPage : ContentPage
 
         Status.Text = playback.Error ?? (playback.IsPreparing ? "Cargando canción…" : null);
         Status.IsVisible = Status.Text is not null;
+
+        if (!ReferenceEquals(miniLyricsTrack, track))
+        {
+            miniLyricsTrack = track;
+            lastMiniLyricIndex = int.MinValue;
+            lyricsModel.ChangeTrack(track?.Row.Song, track?.ContentUri);
+            SyncMiniLyrics();
+        }
+
         UpdatePosition();
     }
 
@@ -290,14 +313,159 @@ public partial class PlaybackPage : ContentPage
 
     private void UpdatePosition()
     {
-        if (seeking) return;
-        updatingPosition = true;
-        Position.IsEnabled = playback.Duration > 0;
-        Position.Maximum = Math.Max(1, playback.Duration);
-        Position.Value = Math.Clamp(playback.Position, 0, Position.Maximum);
-        Duration.Text = FormatTime(playback.Duration);
-        Elapsed.Text = FormatTime(playback.Position);
-        updatingPosition = false;
+        if (!seeking)
+        {
+            updatingPosition = true;
+            Position.IsEnabled = playback.Duration > 0;
+            Position.Maximum = Math.Max(1, playback.Duration);
+            Position.Value = Math.Clamp(playback.Position, 0, Position.Maximum);
+            Duration.Text = FormatTime(playback.Duration);
+            Elapsed.Text = FormatTime(playback.Position);
+            updatingPosition = false;
+        }
+        UpdateMiniLyricsPosition();
+    }
+
+    private void UpdateMiniLyricsPosition()
+    {
+        if (miniLyricsTrack is null || !lyricsModel.IsOpen) return;
+        int duration = playback.Duration;
+        if (duration > 0)
+            lyricsModel.ObserveProgress(new PlaybackProgress(TimeSpan.FromMilliseconds(playback.Position), TimeSpan.FromMilliseconds(duration)));
+        else if (!playback.IsPreparing)
+            lyricsModel.ObserveProgress(null);
+    }
+
+    private void OnMiniLyricsChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName is nameof(LyricsViewModel.Status) or nameof(LyricsViewModel.Rows)
+            or nameof(LyricsViewModel.ActiveLineIndex) or nameof(LyricsViewModel.PlainText))
+            SyncMiniLyrics();
+    }
+
+    private void SyncMiniLyrics()
+    {
+        if (miniLyricsTrack is null)
+        {
+            MiniLyricsCard.IsVisible = false;
+            return;
+        }
+
+        MiniLyricsCard.IsVisible = true;
+        var kind = lyricsModel.DocumentKind;
+        bool loading = kind is null;
+
+        MiniLyricsBadge.Text = kind switch
+        {
+            LyricsDocumentKind.Synchronized => "SÍNCRONAS",
+            LyricsDocumentKind.Plain => "SIN TIEMPOS",
+            LyricsDocumentKind.Instrumental => "INSTRUMENTAL",
+            null => "BUSCANDO",
+            _ => "SIN LETRA"
+        };
+
+        if (kind == LyricsDocumentKind.Synchronized && lyricsModel.Rows.Count > 0)
+        {
+            var rows = lyricsModel.Rows;
+            int active = lyricsModel.ActiveLineIndex;
+
+            MiniLyricsStateRow.IsVisible = false;
+            MiniLyricsLoading.IsRunning = MiniLyricsLoading.IsVisible = false;
+            MiniLyricsPreview.IsVisible = true;
+
+            if (active >= 0 && active < rows.Count)
+            {
+                bool activeHasText = !string.IsNullOrWhiteSpace(rows[active].Text);
+                int prevIdx = FindNonEmptyLyric(rows, active - 1, -1);
+                int next1Idx = FindNonEmptyLyric(rows, active + 1, +1);
+                int next2Idx = next1Idx >= 0 ? FindNonEmptyLyric(rows, next1Idx + 1, +1) : -1;
+
+                MiniLyricPrev.IsVisible = prevIdx >= 0;
+                MiniLyricPrev.Text = prevIdx >= 0 ? rows[prevIdx].Text : "";
+
+                MiniLyricActiveRow.IsVisible = true;
+                MiniLyricActiveRow.Opacity = activeHasText ? 1.0 : 0.72;
+                MiniLyricActive.Text = activeHasText ? rows[active].Text : "•  •  •";
+
+                MiniLyricNext1.IsVisible = next1Idx >= 0;
+                MiniLyricNext1.Text = next1Idx >= 0 ? rows[next1Idx].Text : "";
+
+                MiniLyricNext2.IsVisible = next2Idx >= 0;
+                MiniLyricNext2.Text = next2Idx >= 0 ? rows[next2Idx].Text : "";
+
+                if (lastMiniLyricIndex != active)
+                {
+                    lastMiniLyricIndex = active;
+                    MiniLyricActiveRow.CancelAnimations();
+                    MiniLyricActiveRow.Opacity = 0.52;
+                    MiniLyricActiveRow.TranslationY = 6;
+                    _ = Task.WhenAll(
+                        MiniLyricActiveRow.FadeToAsync(activeHasText ? 1.0 : 0.72, 160, Easing.CubicOut),
+                        MiniLyricActiveRow.TranslateToAsync(0, 0, 160, Easing.CubicOut));
+                }
+            }
+            else
+            {
+                int firstIdx = FindNonEmptyLyric(rows, 0, +1);
+                int secondIdx = firstIdx >= 0 ? FindNonEmptyLyric(rows, firstIdx + 1, +1) : -1;
+                int thirdIdx = secondIdx >= 0 ? FindNonEmptyLyric(rows, secondIdx + 1, +1) : -1;
+
+                MiniLyricPrev.IsVisible = false;
+                MiniLyricActiveRow.IsVisible = firstIdx >= 0;
+                MiniLyricActiveRow.Opacity = 0.78;
+                MiniLyricActive.Text = firstIdx >= 0 ? rows[firstIdx].Text : "";
+
+                MiniLyricNext1.IsVisible = secondIdx >= 0;
+                MiniLyricNext1.Text = secondIdx >= 0 ? rows[secondIdx].Text : "";
+
+                MiniLyricNext2.IsVisible = thirdIdx >= 0;
+                MiniLyricNext2.Text = thirdIdx >= 0 ? rows[thirdIdx].Text : "";
+            }
+            return;
+        }
+
+        if (kind == LyricsDocumentKind.Plain && !string.IsNullOrWhiteSpace(lyricsModel.PlainText))
+        {
+            var plainLines = lyricsModel.PlainText
+                .Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
+
+            MiniLyricsStateRow.IsVisible = false;
+            MiniLyricsLoading.IsRunning = MiniLyricsLoading.IsVisible = false;
+            MiniLyricsPreview.IsVisible = true;
+            MiniLyricPrev.IsVisible = false;
+
+            MiniLyricActiveRow.IsVisible = plainLines.Length > 0;
+            MiniLyricActiveRow.Opacity = 1.0;
+            MiniLyricActive.Text = plainLines.Length > 0 ? plainLines[0] : "";
+
+            MiniLyricNext1.IsVisible = plainLines.Length > 1;
+            MiniLyricNext1.Text = plainLines.Length > 1 ? plainLines[1] : "";
+
+            MiniLyricNext2.IsVisible = plainLines.Length > 2;
+            MiniLyricNext2.Text = plainLines.Length > 2 ? plainLines[2] : "";
+            return;
+        }
+
+        MiniLyricsPreview.IsVisible = false;
+        MiniLyricsStateRow.IsVisible = true;
+        MiniLyricsLoading.IsVisible = MiniLyricsLoading.IsRunning = loading;
+        MiniLyricsStateText.Text = kind switch
+        {
+            null => "Buscando letra…",
+            LyricsDocumentKind.Instrumental => "Esta pista está marcada como instrumental.",
+            LyricsDocumentKind.TemporarilyUnavailable => "Sin conexión con LRCLIB · Toca para reintentar",
+            _ => "Sin letra disponible · Toca para añadir un archivo .lrc"
+        };
+    }
+
+    private static int FindNonEmptyLyric(IReadOnlyList<LyricRow> rows, int start, int step)
+    {
+        for (int i = start; i >= 0 && i < rows.Count; i += step)
+        {
+            if (!string.IsNullOrWhiteSpace(rows[i].Text))
+                return i;
+        }
+        return -1;
     }
 
     private static string FormatTime(double milliseconds)

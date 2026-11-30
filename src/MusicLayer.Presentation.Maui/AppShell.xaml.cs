@@ -13,12 +13,15 @@ public partial class AppShell : Shell
     private sealed record MenuRowVisual(Border Card, Border IconTile, Label Chevron);
 
     private readonly FlyoutItem main = new() { Route = "principal", Title = "Tonic" };
+    private readonly FlyoutItem playbackItem = new() { Route = "reproducir", Title = "Reproducción", FlyoutItemIsVisible = false };
     private readonly Dictionary<Tab, MenuRowVisual> menuRows = [];
     private readonly List<Tab> tabHistory = [];
     private readonly LibraryPage library;
     private readonly PlaybackPage playbackPage;
     private readonly PlaylistsPage playlists;
     private readonly SettingsPage settings;
+    private readonly Tab libraryTab;
+    private readonly Tab playbackTab;
     private Tab? activeTab;
     private bool navigatingBack;
 
@@ -33,10 +36,8 @@ public partial class AppShell : Shell
         var menu = new VerticalStackLayout { Spacing = 6 };
         menu.Children.Add(CreateMenuHeader());
 
-        var libraryTab = AddTab(menu, "biblioteca", "Biblioteca", "sixteenth_notes.png",
+        libraryTab = AddTab(menu, "biblioteca", "Biblioteca", "sixteenth_notes.png",
             "Explora tu música, artistas y álbumes", () => library);
-        var playbackTab = AddTab(menu, "reproducir", "Reproducción", "play.png",
-            "Controla la experiencia de escucha", () => playbackPage);
         var lyricsTab = AddTab(menu, "letras", "Letras", "audio_lines.png",
             "Vive tus canciones con letras en vivo", () => lyrics);
         var playlistsTab = AddTab(menu, "playlists", "Playlists", "list_music.png",
@@ -57,8 +58,13 @@ public partial class AppShell : Shell
             settings.ShowStatesPreview();
         }).Card);
 
-        library.PlaybackRequested += async (_, _) => await SelectTabAsync(playbackTab);
-        playbackPage.LibraryRequested += async (_, _) => await SelectTabAsync(libraryTab);
+        Shell.SetTabBarIsVisible(playbackPage, false);
+        playbackTab = new Tab { Title = "Reproducción", Route = "activa" };
+        playbackTab.Items.Add(new ShellContent { Route = "inicio", ContentTemplate = new DataTemplate(() => playbackPage) });
+        playbackItem.Items.Add(playbackTab);
+
+        library.PlaybackRequested += async (_, _) => await OpenPlaybackAsync();
+        playbackPage.LibraryRequested += async (_, _) => await ReturnFromPlaybackAsync();
         playbackPage.LyricsRequested += async (_, _) => await SelectTabAsync(lyricsTab);
         playbackPage.SearchRequested += async (_, _) =>
         {
@@ -70,7 +76,7 @@ public partial class AppShell : Shell
             await SelectTabAsync(libraryTab);
             await library.ImportSongsAsync();
         };
-        lyrics.PlaybackRequested += async (_, _) => await SelectTabAsync(playbackTab);
+        lyrics.PlaybackRequested += async (_, _) => await OpenPlaybackAsync();
         lyrics.SearchRequested += async (_, _) =>
         {
             await SelectTabAsync(libraryTab);
@@ -81,7 +87,7 @@ public partial class AppShell : Shell
             await SelectTabAsync(libraryTab);
             await library.ImportSongsAsync();
         };
-        playlists.PlaybackRequested += async (_, _) => await SelectTabAsync(playbackTab);
+        playlists.PlaybackRequested += async (_, _) => await OpenPlaybackAsync();
         playlists.SearchRequested += async (_, _) =>
         {
             await SelectTabAsync(libraryTab);
@@ -92,7 +98,7 @@ public partial class AppShell : Shell
             await SelectTabAsync(libraryTab);
             await library.ImportSongsAsync();
         };
-        settings.PlaybackRequested += async (_, _) => await SelectTabAsync(playbackTab);
+        settings.PlaybackRequested += async (_, _) => await OpenPlaybackAsync();
         settings.SearchRequested += async (_, _) =>
         {
             await SelectTabAsync(libraryTab);
@@ -127,6 +133,7 @@ public partial class AppShell : Shell
 
         FlyoutContent = root;
         Items.Add(main);
+        Items.Add(playbackItem);
         activeTab = libraryTab;
         Navigated += OnShellNavigated;
         PropertyChanged += (_, args) =>
@@ -151,16 +158,47 @@ public partial class AppShell : Shell
         return tab;
     }
 
+    private async Task OpenPlaybackAsync()
+    {
+        FlyoutIsPresented = false;
+        if (!ReferenceEquals(CurrentItem, playbackItem))
+            await GoToAsync($"//{playbackItem.Route}/{playbackTab.Route}/{playbackTab.Items[0].Route}", animate: false);
+    }
+
+    private async Task ReturnFromPlaybackAsync()
+    {
+        while (tabHistory.Count > 0)
+        {
+            var previous = tabHistory[^1];
+            tabHistory.RemoveAt(tabHistory.Count - 1);
+            if (!ReferenceEquals(previous, playbackTab))
+            {
+                navigatingBack = true;
+                await SelectTabAsync(previous);
+                return;
+            }
+        }
+
+        navigatingBack = true;
+        await SelectTabAsync(libraryTab);
+    }
+
     private async Task SelectTabAsync(Tab tab)
     {
         FlyoutIsPresented = false;
-        if (main.CurrentItem != tab)
+        if (ReferenceEquals(tab, playbackTab))
+        {
+            await OpenPlaybackAsync();
+            return;
+        }
+
+        if (!ReferenceEquals(CurrentItem, main) || !ReferenceEquals(main.CurrentItem, tab))
             await GoToAsync($"//{main.Route}/{tab.Route}/{tab.Items[0].Route}", animate: false);
     }
 
     private void OnShellNavigated(object? sender, ShellNavigatedEventArgs e)
     {
-        var current = main.CurrentItem as Tab;
+        var current = (CurrentItem as FlyoutItem)?.CurrentItem as Tab;
         bool tabChanged = current is not null && !ReferenceEquals(current, activeTab);
         if (tabChanged)
         {
@@ -173,21 +211,22 @@ public partial class AppShell : Shell
             }
             activeTab = current;
             navigatingBack = false;
-            AnimateIncomingPage();
+            AnimateIncomingPage(fromBottom: ReferenceEquals(current, playbackTab));
         }
         UpdateMenuSelection();
         NotifyBackStateChanged();
     }
 
-    private void AnimateIncomingPage()
+    private void AnimateIncomingPage(bool fromBottom = false)
     {
         if (CurrentPage is not ContentPage { Content: { } content }) return;
         content.CancelAnimations();
-        content.Opacity = 0.84;
-        content.TranslationY = 8;
+        content.Opacity = fromBottom ? 0.86 : 0.84;
+        content.TranslationY = fromBottom ? 22 : 8;
+        uint duration = fromBottom ? 200u : 170u;
         _ = Task.WhenAll(
-            content.FadeToAsync(1, 170, Easing.CubicOut),
-            content.TranslateToAsync(0, 0, 170, Easing.CubicOut));
+            content.FadeToAsync(1, duration, Easing.CubicOut),
+            content.TranslateToAsync(0, 0, duration, Easing.CubicOut));
     }
 
     internal void NotifyAppResumed()
@@ -199,6 +238,7 @@ public partial class AppShell : Shell
     internal bool CanHandleSystemBack =>
         FlyoutIsPresented ||
         Navigation.ModalStack.Count > 0 ||
+        ReferenceEquals(CurrentItem, playbackItem) ||
         tabHistory.Count > 0 ||
         HasActivePageInnerBackState();
 
@@ -248,17 +288,26 @@ public partial class AppShell : Shell
             return true;
         }
 
+        var currentTab = (CurrentItem as FlyoutItem)?.CurrentItem as Tab;
         while (tabHistory.Count > 0)
         {
             var previous = tabHistory[^1];
             tabHistory.RemoveAt(tabHistory.Count - 1);
-            if (!ReferenceEquals(previous, main.CurrentItem))
+            if (!ReferenceEquals(previous, currentTab))
             {
                 navigatingBack = true;
                 _ = SelectTabAsync(previous);
                 NotifyBackStateChanged();
                 return true;
             }
+        }
+
+        if (ReferenceEquals(CurrentItem, playbackItem))
+        {
+            navigatingBack = true;
+            _ = SelectTabAsync(libraryTab);
+            NotifyBackStateChanged();
+            return true;
         }
 
         NotifyBackStateChanged();
@@ -271,7 +320,7 @@ public partial class AppShell : Shell
     {
         foreach (var (tab, visual) in menuRows)
         {
-            bool active = ReferenceEquals(main.CurrentItem, tab);
+            bool active = ReferenceEquals(CurrentItem, main) && ReferenceEquals(main.CurrentItem, tab);
             visual.Card.BackgroundColor = active ? Color.FromArgb("#2425E8A4") : Colors.Transparent;
             visual.Card.Stroke = active ? Color.FromArgb("#5925E8A4") : Colors.Transparent;
             visual.IconTile.BackgroundColor = active ? Color.FromArgb("#3325E8A4") : Color.FromArgb("#14FFFFFF");

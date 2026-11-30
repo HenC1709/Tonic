@@ -658,11 +658,7 @@ public partial class LibraryPage : ContentPage
         SemanticProperties.SetDescription(ShuffleButton, playback.Shuffle ? "Modo aleatorio activado" : "Modo aleatorio desactivado");
     }
 
-    private void PlayTrack(object? sender, LibraryTrack track)
-    {
-        playback.Play(TrackList.Items, track);
-        PlaybackRequested?.Invoke(this, EventArgs.Empty);
-    }
+    private void PlayTrack(object? sender, LibraryTrack track) => playback.Play(TrackList.Items, track);
 
     private async void ToggleTrackFavorite(object? sender, LibraryTrack track)
     {
