@@ -93,24 +93,121 @@
     </Style>
     <Style x:Key="Nav" TargetType="RadioButton">
         <Setter Property="Foreground" Value="{StaticResource SecondaryBrush}" />
+        <Setter Property="Cursor" Value="Hand" />
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="RadioButton">
-                    <Border x:Name="NavSurface" CornerRadius="7" Background="Transparent" Padding="12,9"
-                            BorderThickness="1" BorderBrush="Transparent">
-                        <ContentPresenter VerticalAlignment="Center" />
-                    </Border>
+                    <Grid>
+                        <Border x:Name="NavSurface" CornerRadius="9" Background="Transparent" Padding="11,8"
+                                BorderThickness="1" BorderBrush="Transparent">
+                            <ContentPresenter VerticalAlignment="Center" />
+                        </Border>
+                        <Border x:Name="ActiveBar" Width="3" Margin="2,7,0,7" HorizontalAlignment="Left"
+                                CornerRadius="1.5" Background="#25E8A4" Visibility="Collapsed" IsHitTestVisible="False" />
+                    </Grid>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
-                            <Setter TargetName="NavSurface" Property="Background" Value="{StaticResource HoverBrush}" />
+                            <Setter TargetName="NavSurface" Property="Background" Value="#142F35" />
+                            <Setter Property="Foreground" Value="{StaticResource InkBrush}" />
                         </Trigger>
                         <Trigger Property="IsChecked" Value="True">
-                            <Setter TargetName="NavSurface" Property="Background" Value="{StaticResource LibraryBrush}" />
+                            <Setter TargetName="NavSurface" Property="Background" Value="#123836" />
+                            <Setter TargetName="NavSurface" Property="BorderBrush" Value="#2D6A5E" />
+                            <Setter TargetName="ActiveBar" Property="Visibility" Value="Visible" />
                             <Setter Property="Foreground" Value="{StaticResource InkBrush}" />
                             <Setter Property="FontWeight" Value="SemiBold" />
                         </Trigger>
                         <Trigger Property="IsKeyboardFocused" Value="True">
                             <Setter TargetName="NavSurface" Property="BorderBrush" Value="{StaticResource AccentBrush}" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style TargetType="{x:Type Separator}">
+        <Setter Property="Height" Value="1" />
+        <Setter Property="Margin" Value="6,4" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="{x:Type Separator}">
+                    <Border Height="1" Background="#264B52" SnapsToDevicePixels="True" />
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style TargetType="{x:Type ContextMenu}">
+        <Setter Property="SnapsToDevicePixels" Value="True" />
+        <Setter Property="OverridesDefaultStyle" Value="True" />
+        <Setter Property="HasDropShadow" Value="True" />
+        <Setter Property="Foreground" Value="{StaticResource InkBrush}" />
+        <Setter Property="FontFamily" Value="Segoe UI" />
+        <Setter Property="FontSize" Value="13" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="{x:Type ContextMenu}">
+                    <Border Background="#F20A1B22" BorderBrush="#35686C" BorderThickness="1"
+                            CornerRadius="11" Padding="5" MinWidth="196">
+                        <StackPanel IsItemsHost="True" KeyboardNavigation.DirectionalNavigation="Cycle" />
+                    </Border>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style TargetType="{x:Type MenuItem}">
+        <Setter Property="OverridesDefaultStyle" Value="True" />
+        <Setter Property="Foreground" Value="{StaticResource InkBrush}" />
+        <Setter Property="Padding" Value="10,7" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="{x:Type MenuItem}">
+                    <Grid SnapsToDevicePixels="True">
+                        <Border x:Name="ItemBorder" Background="Transparent" BorderBrush="Transparent"
+                                BorderThickness="1" CornerRadius="7" Padding="{TemplateBinding Padding}">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <ContentPresenter x:Name="IconHost" ContentSource="Icon" VerticalAlignment="Center"
+                                                  Margin="0,0,9,0" />
+                                <ContentPresenter Grid.Column="1" ContentSource="Header" RecognizesAccessKey="True"
+                                                  VerticalAlignment="Center" />
+                                <TextBlock x:Name="SubmenuArrow" Grid.Column="2" Text="›" FontSize="15"
+                                           Foreground="{StaticResource SecondaryBrush}" Margin="12,0,0,0"
+                                           VerticalAlignment="Center" Visibility="Collapsed" />
+                            </Grid>
+                        </Border>
+                        <Popup x:Name="PART_Popup" AllowsTransparency="True" Placement="Right"
+                               HorizontalOffset="2" IsOpen="{Binding IsSubmenuOpen, RelativeSource={RelativeSource TemplatedParent}}"
+                               Focusable="False" PopupAnimation="Fade">
+                            <Border Background="#F20A1B22" BorderBrush="#35686C" BorderThickness="1"
+                                    CornerRadius="11" Padding="5" MinWidth="180">
+                                <ScrollViewer VerticalScrollBarVisibility="Auto" MaxHeight="280">
+                                    <StackPanel IsItemsHost="True" KeyboardNavigation.DirectionalNavigation="Cycle" />
+                                </ScrollViewer>
+                            </Border>
+                        </Popup>
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="Icon" Value="{x:Null}">
+                            <Setter TargetName="IconHost" Property="Visibility" Value="Collapsed" />
+                        </Trigger>
+                        <Trigger Property="HasItems" Value="True">
+                            <Setter TargetName="SubmenuArrow" Property="Visibility" Value="Visible" />
+                        </Trigger>
+                        <Trigger Property="IsHighlighted" Value="True">
+                            <Setter TargetName="ItemBorder" Property="Background" Value="#174640" />
+                            <Setter TargetName="ItemBorder" Property="BorderBrush" Value="#3D8E7A" />
+                            <Setter Property="Foreground" Value="#7FFFD4" />
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter Property="Opacity" Value="0.44" />
                         </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
@@ -159,17 +256,25 @@
         </Setter>
     </Style>
     <Style x:Key="SongScrollBar" TargetType="ScrollBar">
-        <Setter Property="Width" Value="12" />
+        <Setter Property="Width" Value="8" />
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="ScrollBar">
-                    <Track x:Name="PART_Track" Orientation="Vertical" IsDirectionReversed="True" Margin="3,0,1,0">
+                    <Track x:Name="PART_Track" Orientation="Vertical" IsDirectionReversed="True" Margin="2,2,1,2">
                         <Track.DecreaseRepeatButton>
                             <RepeatButton Command="ScrollBar.PageUpCommand" Focusable="False" Background="Transparent" Template="{StaticResource TrackButton}" />
                         </Track.DecreaseRepeatButton>
-                        <Track.Thumb><Thumb MinHeight="14">
+                        <Track.Thumb><Thumb MinHeight="22">
                             <Thumb.Template><ControlTemplate TargetType="Thumb">
-                                <Border Background="{StaticResource LineBrush}" CornerRadius="4" />
+                                <Border x:Name="ThumbBar" Background="#593B7A78" CornerRadius="3" />
+                                <ControlTemplate.Triggers>
+                                    <Trigger Property="IsMouseOver" Value="True">
+                                        <Setter TargetName="ThumbBar" Property="Background" Value="#B325E8A4" />
+                                    </Trigger>
+                                    <Trigger Property="IsDragging" Value="True">
+                                        <Setter TargetName="ThumbBar" Property="Background" Value="#25E8A4" />
+                                    </Trigger>
+                                </ControlTemplate.Triggers>
                             </ControlTemplate></Thumb.Template>
                         </Thumb></Track.Thumb>
                         <Track.IncreaseRepeatButton>

@@ -1194,6 +1194,67 @@ public sealed class MainViewModelTests
         finally { folder.Delete(recursive: true); }
     }
 
+    [Fact]
+    public async Task RepeatAllAndRepeatOneModesControlQueueWrapAndSingleTrackLoop()
+    {
+        var paths = new[] { Path.GetTempFileName(), Path.GetTempFileName() };
+        try
+        {
+            var songs = paths.Select(p => new Song(p)).ToArray();
+            var player = new FakePlayer();
+            await using var vm = CreateOnImmediateContext(player, new FakeScanner(songs));
+            await vm.LoadFolderAsync(".");
+
+            vm.SelectedIndex = 1;
+            await vm.PlaySelectedAsync();
+            Assert.False(vm.CanNext);
+
+            vm.CycleRepeat();
+            Assert.Equal(RepeatMode.All, vm.Repeat);
+            Assert.True(vm.CanNext);
+            Assert.Same(songs[0], Assert.Single(vm.UpcomingQueueRows).Song);
+
+            player.Complete(filePath: paths[1]);
+            Assert.Same(songs[0], vm.CurrentSong);
+
+            vm.CycleRepeat();
+            Assert.Equal(RepeatMode.One, vm.Repeat);
+            player.Complete(filePath: paths[0]);
+            Assert.Same(songs[0], vm.CurrentSong);
+
+            vm.CycleRepeat();
+            Assert.Equal(RepeatMode.Off, vm.Repeat);
+        }
+        finally { foreach (var path in paths) File.Delete(path); }
+    }
+
+    [Fact]
+    public async Task PreviousRestartsCurrentTrackAfterThreeSecondsAndToggleMuteRestoresVolume()
+    {
+        var path = Path.GetTempFileName();
+        try
+        {
+            var player = new FakePlayer { Progress = new(TimeSpan.FromSeconds(8), TimeSpan.FromMinutes(2)) };
+            await using var vm = CreateViewModel(player, new FakeScanner(new Song(path)));
+            await vm.LoadFolderAsync(".");
+            await vm.PlayNextAsync();
+
+            Assert.True(vm.CanPrevious);
+            await vm.PlayPreviousAsync();
+            Assert.Equal(TimeSpan.Zero, Assert.Single(player.SeekRequests));
+
+            vm.VolumePercent = 64;
+            Assert.False(vm.IsMuted);
+            vm.ToggleMute();
+            Assert.True(vm.IsMuted);
+            Assert.Equal(0, vm.VolumePercent);
+            vm.ToggleMute();
+            Assert.False(vm.IsMuted);
+            Assert.Equal(64, vm.VolumePercent);
+        }
+        finally { File.Delete(path); }
+    }
+
     private sealed class NoLocalLyrics : ILocalLyricsReader
     {
         public Task<string?> ReadAsync(string audioPath, CancellationToken cancellationToken) => Task.FromResult<string?>(null);

@@ -106,6 +106,17 @@ public sealed class LyricsViewModel(LoadTrackLyrics loadLyrics, Func<TimeSpan, T
         return pending;
     }
 
+    public Task ReloadAsync()
+    {
+        if (closed || !IsOpen || track is null) return Task.CompletedTask;
+        var previous = request;
+        request = null;
+        previous?.Cancel();
+        requested = false;
+        StartIfReady(refresh: true);
+        return pending;
+    }
+
     public void ObserveProgress(PlaybackProgress? snapshot)
     {
         progress = snapshot;
@@ -133,6 +144,8 @@ public sealed class LyricsViewModel(LoadTrackLyrics loadLyrics, Func<TimeSpan, T
             if (request != source || source.IsCancellationRequested) return;
             document = parsed;
             Rows = parsed.Lines.Select(line => new LyricRow(line)).ToArray();
+            Notify(nameof(DocumentKind));
+            Notify(nameof(UsesLocalFile));
             Notify(nameof(Rows));
             Notify(nameof(PlainText));
             Notify(nameof(HasLyrics));
@@ -173,6 +186,8 @@ public sealed class LyricsViewModel(LoadTrackLyrics loadLyrics, Func<TimeSpan, T
         previous?.Cancel();
         requested = false;
         document = null;
+        Notify(nameof(DocumentKind));
+        Notify(nameof(UsesLocalFile));
         Notify(nameof(CanRetry));
         UpdateActiveLine();
         Rows = [];

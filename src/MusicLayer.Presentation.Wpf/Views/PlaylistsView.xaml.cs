@@ -15,10 +15,23 @@ public partial class PlaylistsView : UserControl
     private PlaylistsViewModel<BitmapSource>? Model => DataContext as PlaylistsViewModel<BitmapSource>;
     private MainViewModel? Player => Window.GetWindow(this)?.DataContext as MainViewModel;
 
+    public event RoutedEventHandler? FavoritesRequested;
+
     public PlaylistsView()
     {
         InitializeComponent();
+        thumbnails.AttachScrollHost(PlaylistTracks);
         UpdateTrackActions();
+    }
+
+    private void SelectPlaylistFilter(object sender, RoutedEventArgs e)
+    {
+        Model?.Open(null);
+    }
+
+    private void OpenFavoritesInLibrary(object sender, RoutedEventArgs e)
+    {
+        FavoritesRequested?.Invoke(this, e);
     }
 
     private void CreatePlaylist(object sender, RoutedEventArgs e) => EditDetails(null);
@@ -129,7 +142,7 @@ public partial class PlaylistsView : UserControl
     }
 
     private void LoadCardArt(object sender, RoutedEventArgs e) => RefreshThumbnail((Image)sender);
-    private void UnloadCardArt(object sender, RoutedEventArgs e) => SongThumbnailLoader.Reset((Image)sender);
+    private void UnloadCardArt(object sender, RoutedEventArgs e) => thumbnails.Unregister((Image)sender);
     private void ChangeCardArt(object sender, DependencyPropertyChangedEventArgs e)
     {
         if (sender is Image { IsLoaded: true } image) RefreshThumbnail(image);

@@ -6,43 +6,48 @@
     <x:Array x:Key="Sections" Type="{x:Type sys:String}"><sys:String>Canciones</sys:String><sys:String>Artistas</sys:String><sys:String>Álbumes</sys:String><sys:String>Géneros</sys:String><sys:String>Favoritas</sys:String><sys:String>Recientes</sys:String></x:Array>
     <local:CurrentRowConverter x:Key="CurrentRow" />
     <BooleanToVisibilityConverter x:Key="VisibleIf" />
-    <SolidColorBrush x:Key="Mint" Color="#48EDBD" />
-    <SolidColorBrush x:Key="Muted" Color="#B0C6CF" />
+    <SolidColorBrush x:Key="Mint" Color="#25E8A4" />
+    <SolidColorBrush x:Key="Muted" Color="#8BA8A5" />
     <LinearGradientBrush x:Key="Glass" StartPoint="0,0" EndPoint="1,1">
-        <GradientStop Color="#DE0B1C24" Offset="0" />
-        <GradientStop Color="#C10B252C" Offset="1" />
+        <GradientStop Color="#E6091920" Offset="0" />
+        <GradientStop Color="#CC0B2229" Offset="1" />
+    </LinearGradientBrush>
+    <LinearGradientBrush x:Key="ActiveRowGradient" StartPoint="0,0" EndPoint="1,0">
+        <GradientStop Color="#3825E8A4" Offset="0" />
+        <GradientStop Color="#CC0B1F26" Offset="1" />
     </LinearGradientBrush>
     <Style x:Key="FavoriteToggle" TargetType="ToggleButton">
-        <Setter Property="Width" Value="40" />
-        <Setter Property="Height" Value="40" />
+        <Setter Property="Width" Value="34" />
+        <Setter Property="Height" Value="34" />
         <Setter Property="Cursor" Value="Hand" />
         <Setter Property="ToolTip" Value="Añadir a favoritas" />
         <Setter Property="AutomationProperties.ItemStatus" Value="Sin marcar" />
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="ToggleButton">
-                    <Border x:Name="Surface" Background="#B310242C" BorderBrush="#425A61" BorderThickness="1" CornerRadius="9">
-                        <TextBlock x:Name="Heart" Text="&#xEB51;" FontFamily="Segoe MDL2 Assets" FontSize="19"
-                                   HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="#F4F9F8" />
+                    <Border x:Name="Surface" Background="#990E2229" BorderBrush="#332DE2A8" BorderThickness="1" CornerRadius="17">
+                        <TextBlock x:Name="Heart" Text="&#xEB51;" FontFamily="Segoe MDL2 Assets" FontSize="15"
+                                   HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="#8BA8A5" />
                     </Border>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
-                            <Setter TargetName="Surface" Property="Background" Value="#235256" />
+                            <Setter TargetName="Surface" Property="Background" Value="#1E464A" />
+                            <Setter TargetName="Heart" Property="Foreground" Value="#F2F8F7" />
                         </Trigger>
                         <Trigger Property="IsChecked" Value="True">
-                            <Setter TargetName="Surface" Property="Background" Value="#175347" />
-                            <Setter TargetName="Surface" Property="BorderBrush" Value="#48EDBD" />
+                            <Setter TargetName="Surface" Property="Background" Value="#164A40" />
+                            <Setter TargetName="Surface" Property="BorderBrush" Value="#6625E8A4" />
                             <Setter TargetName="Heart" Property="Text" Value="&#xEB52;" />
-                            <Setter TargetName="Heart" Property="Foreground" Value="#7FFFD4" />
+                            <Setter TargetName="Heart" Property="Foreground" Value="#25E8A4" />
                         </Trigger>
                         <Trigger Property="IsPressed" Value="True">
-                            <Setter TargetName="Surface" Property="Background" Value="#2B7164" />
+                            <Setter TargetName="Surface" Property="Background" Value="#246658" />
                         </Trigger>
                         <Trigger Property="IsKeyboardFocused" Value="True">
                             <Setter TargetName="Surface" Property="BorderBrush" Value="White" />
                         </Trigger>
                         <Trigger Property="IsEnabled" Value="False">
-                            <Setter TargetName="Surface" Property="Opacity" Value=".48" />
+                            <Setter TargetName="Surface" Property="Opacity" Value=".45" />
                         </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
@@ -54,6 +59,58 @@
                 <Setter Property="AutomationProperties.ItemStatus" Value="Marcada como favorita" />
             </Trigger>
         </Style.Triggers>
+    </Style>
+    <Style x:Key="RowFavoriteToggle" TargetType="ToggleButton" BasedOn="{StaticResource FavoriteToggle}">
+        <Setter Property="Width" Value="28" />
+        <Setter Property="Height" Value="28" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ToggleButton">
+                    <Border x:Name="Surface" Background="Transparent" BorderBrush="Transparent" BorderThickness="1" CornerRadius="14">
+                        <TextBlock x:Name="Heart" Text="&#xEB51;" FontFamily="Segoe MDL2 Assets" FontSize="14"
+                                   HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="#6F908D" />
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Surface" Property="Background" Value="#2625E8A4" />
+                            <Setter TargetName="Heart" Property="Foreground" Value="#F2F8F7" />
+                        </Trigger>
+                        <Trigger Property="IsChecked" Value="True">
+                            <Setter TargetName="Heart" Property="Text" Value="&#xEB52;" />
+                            <Setter TargetName="Heart" Property="Foreground" Value="#25E8A4" />
+                        </Trigger>
+                        <Trigger Property="IsKeyboardFocused" Value="True">
+                            <Setter TargetName="Surface" Property="BorderBrush" Value="#25E8A4" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+    <Style x:Key="RowOptionsButton" TargetType="Button">
+        <Setter Property="Width" Value="28" />
+        <Setter Property="Height" Value="28" />
+        <Setter Property="Padding" Value="0" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="Foreground" Value="#8BA8A5" />
+        <Setter Property="ToolTip" Value="Más opciones" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Border x:Name="Surface" Background="Transparent" CornerRadius="14">
+                        <TextBlock Text="&#xE712;" FontFamily="Segoe MDL2 Assets" FontSize="13"
+                                   HorizontalAlignment="Center" VerticalAlignment="Center"
+                                   Foreground="{TemplateBinding Foreground}" />
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Surface" Property="Background" Value="#2625E8A4" />
+                            <Setter Property="Foreground" Value="#F2F8F7" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
     </Style>
     <Style x:Key="Panel" TargetType="Border">
         <Setter Property="CornerRadius" Value="15" />
@@ -89,13 +146,14 @@
         <Setter Property="VerticalAlignment" Value="Center" />
     </Style>
     <Style x:Key="Pill" TargetType="ListBoxItem">
-        <Setter Property="Cursor" Value="Hand" /><Setter Property="Margin" Value="0,0,7,4" />
-        <Setter Property="Foreground" Value="#DBE9ED" />
+        <Setter Property="Cursor" Value="Hand" /><Setter Property="Margin" Value="0,0,6,0" />
+        <Setter Property="Foreground" Value="#9BB8B5" />
+        <Setter Property="FontSize" Value="12.5" />
         <Setter Property="Template"><Setter.Value>
             <ControlTemplate TargetType="ListBoxItem">
-                <Border x:Name="Chip" Padding="13,6" CornerRadius="17" BorderBrush="#4C6870" BorderThickness="1" Background="#B3142931">
+                <Border x:Name="Chip" Padding="11,5" CornerRadius="15" BorderBrush="#2E2DE2A8" BorderThickness="1" Background="#B80B1D22">
                     <StackPanel Orientation="Horizontal">
-                        <TextBlock x:Name="Icon" Text="&#xE8D6;" Style="{StaticResource Glyph}" Margin="0,0,7,0" />
+                        <TextBlock x:Name="Icon" Text="&#xE8D6;" Style="{StaticResource Glyph}" FontSize="13" Margin="0,0,6,0" />
                         <ContentPresenter VerticalAlignment="Center" />
                     </StackPanel>
                 </Border>
@@ -105,16 +163,62 @@
                     <Trigger Property="Content" Value="Géneros"><Setter TargetName="Icon" Property="Text" Value="&#xE8EC;" /></Trigger>
                     <Trigger Property="Content" Value="Favoritas"><Setter TargetName="Icon" Property="Text" Value="&#xEB51;" /></Trigger>
                     <Trigger Property="Content" Value="Recientes"><Setter TargetName="Icon" Property="Text" Value="&#xE823;" /></Trigger>
-                    <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Chip" Property="Background" Value="#20464C" /></Trigger>
+                    <Trigger Property="IsMouseOver" Value="True">
+                        <Setter TargetName="Chip" Property="Background" Value="#16383E" />
+                        <Setter Property="Foreground" Value="#F2F8F7" />
+                    </Trigger>
                     <Trigger Property="IsSelected" Value="True">
                         <Setter TargetName="Chip" Property="Background" Value="{StaticResource Mint}" />
                         <Setter TargetName="Chip" Property="BorderBrush" Value="{StaticResource Mint}" />
-                        <Setter Property="Foreground" Value="#082925" /><Setter Property="FontWeight" Value="SemiBold" />
+                        <Setter Property="Foreground" Value="#041813" /><Setter Property="FontWeight" Value="Bold" />
                     </Trigger>
                     <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Chip" Property="BorderBrush" Value="White" /></Trigger>
                 </ControlTemplate.Triggers>
             </ControlTemplate>
         </Setter.Value></Setter>
+    </Style>
+    <Style x:Key="TonicComboBox" TargetType="ComboBox">
+        <Setter Property="Foreground" Value="#F2F8F7" />
+        <Setter Property="Background" Value="#C40B1D22" />
+        <Setter Property="BorderBrush" Value="#332DE2A8" />
+        <Setter Property="Height" Value="32" />
+        <Setter Property="FontSize" Value="12.5" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ComboBox">
+                    <Grid>
+                        <ToggleButton Focusable="False" ClickMode="Press"
+                                      IsChecked="{Binding IsDropDownOpen, Mode=TwoWay, RelativeSource={RelativeSource TemplatedParent}}">
+                            <ToggleButton.Template>
+                                <ControlTemplate TargetType="ToggleButton">
+                                    <Border x:Name="BoxSurface" Background="#C40B1D22" BorderBrush="#332DE2A8"
+                                            BorderThickness="1" CornerRadius="9" Padding="10,0">
+                                        <TextBlock Text="⌄" Foreground="#8BA8A5" FontWeight="Bold"
+                                                   HorizontalAlignment="Right" VerticalAlignment="Center" />
+                                    </Border>
+                                    <ControlTemplate.Triggers>
+                                        <Trigger Property="IsMouseOver" Value="True">
+                                            <Setter TargetName="BoxSurface" Property="Background" Value="#16393F" />
+                                        </Trigger>
+                                    </ControlTemplate.Triggers>
+                                </ControlTemplate>
+                            </ToggleButton.Template>
+                        </ToggleButton>
+                        <ContentPresenter Margin="11,0,26,0" VerticalAlignment="Center" IsHitTestVisible="False"
+                                          Content="{TemplateBinding SelectionBoxItem}" />
+                        <Popup x:Name="PART_Popup" Placement="Bottom" AllowsTransparency="True"
+                               IsOpen="{TemplateBinding IsDropDownOpen}" Focusable="False" PopupAnimation="Fade">
+                            <Border Background="#F20A1B22" BorderBrush="#35686C" BorderThickness="1"
+                                    CornerRadius="10" Padding="4" Margin="0,2,0,0"
+                                    MinWidth="{TemplateBinding ActualWidth}" MaxHeight="260">
+                                <ScrollViewer VerticalScrollBarVisibility="Auto"><ItemsPresenter /></ScrollViewer>
+                            </Border>
+                        </Popup>
+                    </Grid>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
     </Style>
     <Style x:Key="TableRow" TargetType="ListBoxItem">
         <Setter Property="Tag"><Setter.Value>
@@ -122,20 +226,30 @@
                 <Binding Path="Index" /><Binding Path="DataContext.CurrentSongIndex" RelativeSource="{RelativeSource AncestorType=ListBox}" />
             </MultiBinding>
         </Setter.Value></Setter>
-        <Setter Property="HorizontalContentAlignment" Value="Stretch" /><Setter Property="Foreground" Value="#ECF6F8" />
+        <Setter Property="HorizontalContentAlignment" Value="Stretch" /><Setter Property="Foreground" Value="#F2F8F7" />
+        <Setter Property="Margin" Value="0,1" />
         <Setter Property="Template"><Setter.Value>
             <ControlTemplate TargetType="ListBoxItem">
-                <Border x:Name="Surface" Height="42" Background="Transparent" BorderThickness="0,0,0,1" BorderBrush="#263E44" Padding="6,0">
+                <Border x:Name="Surface" Height="48" Background="Transparent" BorderThickness="1" BorderBrush="Transparent"
+                        CornerRadius="9" Padding="8,0">
                     <ContentPresenter VerticalAlignment="Center" />
                 </Border>
                 <ControlTemplate.Triggers>
-                    <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Surface" Property="Background" Value="#1A383D" /></Trigger>
-                    <Trigger Property="IsSelected" Value="True"><Setter TargetName="Surface" Property="Background" Value="#205E66" /><Setter TargetName="Surface" Property="CornerRadius" Value="7" /></Trigger>
+                    <Trigger Property="IsMouseOver" Value="True">
+                        <Setter TargetName="Surface" Property="Background" Value="#143036" />
+                    </Trigger>
+                    <Trigger Property="IsSelected" Value="True">
+                        <Setter TargetName="Surface" Property="Background" Value="#1B464E" />
+                        <Setter TargetName="Surface" Property="BorderBrush" Value="#2D6973" />
+                    </Trigger>
                     <DataTrigger Binding="{Binding Tag, RelativeSource={RelativeSource Self}}" Value="True">
-                        <Setter TargetName="Surface" Property="CornerRadius" Value="7" /><Setter TargetName="Surface" Property="Background" Value="#16453E" />
-                        <Setter TargetName="Surface" Property="BorderBrush" Value="#287D70" /><Setter Property="AutomationProperties.ItemStatus" Value="Pista actual" />
+                        <Setter TargetName="Surface" Property="Background" Value="{StaticResource ActiveRowGradient}" />
+                        <Setter TargetName="Surface" Property="BorderBrush" Value="#6625E8A4" />
+                        <Setter Property="AutomationProperties.ItemStatus" Value="Pista actual" />
                     </DataTrigger>
-                    <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Surface" Property="BorderBrush" Value="White" /></Trigger>
+                    <Trigger Property="IsKeyboardFocused" Value="True">
+                        <Setter TargetName="Surface" Property="BorderBrush" Value="White" />
+                    </Trigger>
                 </ControlTemplate.Triggers>
             </ControlTemplate>
         </Setter.Value></Setter>

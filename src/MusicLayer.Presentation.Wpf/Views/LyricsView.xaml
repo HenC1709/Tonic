@@ -2,258 +2,487 @@
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:views="clr-namespace:MusicLayer.Presentation.Wpf.Views"
+             x:Name="RootView"
              Loaded="OnLoaded" Unloaded="OnUnloaded" DataContextChanged="ContextChanged">
     <UserControl.Resources>
         <ResourceDictionary>
             <ResourceDictionary.MergedDictionaries>
                 <ResourceDictionary Source="../Resources/PlayerTheme.xaml" />
+                <ResourceDictionary Source="../Resources/LibraryTheme.xaml" />
             </ResourceDictionary.MergedDictionaries>
             <BitmapImage x:Key="FallbackCover" UriSource="../Resources/Art/LibraryArtwork.png" />
-            <Style x:Key="TextSizeArrow" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
-                <Setter Property="Width" Value="40" />
-                <Setter Property="MinHeight" Value="40" />
+            <Style x:Key="LyricsHeaderPillBtn" TargetType="Button">
+                <Setter Property="Height" Value="34" />
+                <Setter Property="Padding" Value="11,0" />
+                <Setter Property="Cursor" Value="Hand" />
+                <Setter Property="Foreground" Value="#D8EAE8" />
+                <Setter Property="Background" Value="#B30D2229" />
+                <Setter Property="BorderBrush" Value="#332DE2A8" />
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="Button">
+                            <Border x:Name="Frame" Background="{TemplateBinding Background}"
+                                    BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1"
+                                    CornerRadius="10" Padding="{TemplateBinding Padding}">
+                                <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                            </Border>
+                            <ControlTemplate.Triggers>
+                                <Trigger Property="IsMouseOver" Value="True">
+                                    <Setter TargetName="Frame" Property="Background" Value="#173D44" />
+                                    <Setter TargetName="Frame" Property="BorderBrush" Value="#5925E8A4" />
+                                    <Setter Property="Foreground" Value="#F2F8F7" />
+                                </Trigger>
+                                <Trigger Property="IsKeyboardFocused" Value="True">
+                                    <Setter TargetName="Frame" Property="BorderBrush" Value="White" />
+                                </Trigger>
+                                <Trigger Property="IsEnabled" Value="False">
+                                    <Setter TargetName="Frame" Property="Opacity" Value="0.44" />
+                                </Trigger>
+                            </ControlTemplate.Triggers>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
+            <Style x:Key="TextSizeArrow" TargetType="Button" BasedOn="{StaticResource LyricsHeaderPillBtn}">
+                <Setter Property="Width" Value="34" />
                 <Setter Property="Padding" Value="0" />
-                <Setter Property="Background" Value="#193D42" />
-                <Setter Property="BorderBrush" Value="#396A6C" />
-                <Setter Property="FontSize" Value="15" />
+                <Setter Property="FontSize" Value="13" />
                 <Setter Property="AutomationProperties.Name" Value="{Binding ToolTip, RelativeSource={RelativeSource Self}}" />
                 <Setter Property="ToolTipService.ShowOnDisabled" Value="True" />
             </Style>
         </ResourceDictionary>
     </UserControl.Resources>
-    <DockPanel x:Name="Layout" SizeChanged="ResizeComposition">
-        <DockPanel.Background>
-            <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
-                <GradientStop Color="#09131E" Offset="0" />
-                <GradientStop x:Name="AmbientGlow" Color="#112F3A" Offset=".55" />
-                <GradientStop x:Name="AmbientShade" Color="#0B2028" Offset="1" />
-            </LinearGradientBrush>
-        </DockPanel.Background>
-        <StackPanel x:Name="TrackPanel" DockPanel.Dock="Left" VerticalAlignment="Center"
-                    DataContext="{Binding DataContext, RelativeSource={RelativeSource AncestorType=Window}}">
-            <Border x:Name="Artwork" CornerRadius="16" HorizontalAlignment="Left">
+
+    <Border CornerRadius="16" BorderThickness="1" BorderBrush="#262DE2A8" ClipToBounds="True">
+        <Grid x:Name="StageRoot">
+            <Grid.Background>
+                <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                    <GradientStop Color="#061015" Offset="0" />
+                    <GradientStop x:Name="AmbientGlow" Color="#0F2D36" Offset="0.52" />
+                    <GradientStop x:Name="AmbientShade" Color="#081C23" Offset="1" />
+                </LinearGradientBrush>
+            </Grid.Background>
+
+            <!-- Immersive emerald aurora overlays matching Guide/Letra.png & MAUI LyricsPage -->
+            <Border IsHitTestVisible="False">
                 <Border.Background>
-                    <ImageBrush ImageSource="{Binding CoverImage, TargetNullValue={StaticResource FallbackCover}}"
-                                Stretch="UniformToFill" RenderOptions.BitmapScalingMode="HighQuality" />
+                    <RadialGradientBrush Center="0.82,0.10" GradientOrigin="0.82,0.10" RadiusX="0.65" RadiusY="0.58">
+                        <GradientStop Color="#301FE5A1" Offset="0" />
+                        <GradientStop Color="#14145E54" Offset="0.50" />
+                        <GradientStop Color="#00050D10" Offset="1" />
+                    </RadialGradientBrush>
                 </Border.Background>
             </Border>
-            <StackPanel x:Name="TrackInfo" VerticalAlignment="Center">
-                <TextBlock Text="{Binding CoverLabel}" FontSize="13" Foreground="{DynamicResource AccentBrush}" />
-                <TextBlock Text="{Binding CoverSong.DisplayName, FallbackValue=Sin pista activa}" FontSize="22"
-                           FontWeight="Bold" TextTrimming="CharacterEllipsis" ToolTip="{Binding CoverSong.DisplayName}" />
-                <TextBlock Text="{Binding CoverDescription}" Foreground="{DynamicResource SecondaryBrush}"
-                           TextTrimming="CharacterEllipsis" ToolTip="{Binding CoverDescription}" />
-            </StackPanel>
-        </StackPanel>
-        <Grid x:Name="VersePanel">
-            <Grid.RowDefinitions>
-                <RowDefinition Height="Auto" /><RowDefinition Height="*" />
-            </Grid.RowDefinitions>
-            <DockPanel Margin="0,0,0,6">
-                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Margin="8,0,0,0" IsEnabled="{Binding HasLyrics}">
-                    <Button x:Name="SmallerLyrics" Content="↓" ToolTip="Reducir tamaño de letra" Style="{StaticResource TextSizeArrow}"
-                            Click="DecreaseTextSize" />
-                    <TextBlock x:Name="LyricsScaleLabel" Text="100 %" Width="44" FontSize="12" TextAlignment="Center"
-                               VerticalAlignment="Center" Foreground="{DynamicResource SecondaryBrush}" />
-                    <Button x:Name="LargerLyrics" Content="↑" ToolTip="Aumentar tamaño de letra" Style="{StaticResource TextSizeArrow}"
-                            Click="IncreaseTextSize" />
-                </StackPanel>
-                <WrapPanel>
-                    <TextBlock Text="Letras" FontSize="18" FontWeight="SemiBold" Margin="0,0,12,0" VerticalAlignment="Center" />
-                    <TextBlock Text="{Binding Status}" Foreground="{DynamicResource SecondaryBrush}" FontSize="13"
-                               VerticalAlignment="Center" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite">
-                        <TextBlock.Style>
-                            <Style TargetType="TextBlock"><Style.Triggers>
-                                <DataTrigger Binding="{Binding HasLyrics}" Value="False">
-                                    <Setter Property="Visibility" Value="Collapsed" />
-                                </DataTrigger>
-                            </Style.Triggers></Style>
-                        </TextBlock.Style>
-                    </TextBlock>
-                    <TextBlock Text="LRC · LRCLIB" FontSize="12" Margin="10,0,0,0"
-                               Foreground="{DynamicResource SecondaryBrush}" VerticalAlignment="Center"
-                               ToolTip="Primero se lee el archivo LRC junto al audio. Al consultar LRCLIB se envían el título, el artista, el álbum y la duración disponibles."
-                               AutomationProperties.HelpText="Primero se lee el archivo LRC junto al audio. Al consultar LRCLIB se envían el título, el artista, el álbum y la duración disponibles." />
-                </WrapPanel>
-            </DockPanel>
-            <ScrollViewer x:Name="LyricsState" Grid.Row="1" VerticalAlignment="Center" HorizontalAlignment="Center"
-                          VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
-                <ScrollViewer.Style>
-                    <Style TargetType="ScrollViewer">
-                        <Style.Triggers>
-                            <DataTrigger Binding="{Binding HasLyrics}" Value="True">
-                                <Setter Property="Visibility" Value="Collapsed" />
-                            </DataTrigger>
-                        </Style.Triggers>
-                    </Style>
-                </ScrollViewer.Style>
-                <Border Style="{DynamicResource StatusCard}" MaxWidth="390">
-                    <DockPanel>
-                        <Border DockPanel.Dock="Left" Background="#183941" CornerRadius="8" Width="38" Height="38"
-                                VerticalAlignment="Top" Margin="0,0,12,0">
-                            <TextBlock Text="&#xE8A4;" Style="{DynamicResource StatusGlyph}" />
+            <Border IsHitTestVisible="False">
+                <Border.Background>
+                    <RadialGradientBrush Center="0.72,0.92" GradientOrigin="0.72,0.92" RadiusX="0.68" RadiusY="0.46">
+                        <GradientStop Color="#2425E8A4" Offset="0" />
+                        <GradientStop Color="#120D3B38" Offset="0.55" />
+                        <GradientStop Color="#00050D10" Offset="1" />
+                    </RadialGradientBrush>
+                </Border.Background>
+            </Border>
+
+            <Grid x:Name="Layout" SizeChanged="ResizeComposition">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+
+                <!-- Top Header Bar matching Guide/Letra.png: Centered "≡ Letras en vivo [SÍNCRONAS]" + Right Pills + Fullscreen Button -->
+                <Grid x:Name="TopLyricsBar" Margin="24,14,20,4">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+
+                    <!-- Center/Left Live Lyrics Title + Badge (Guide/Letra.png) -->
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
+                        <TextBlock Text="&#xE8A4;" FontFamily="Segoe MDL2 Assets" FontSize="15"
+                                   Foreground="#25E8A4" VerticalAlignment="Center" Margin="0,0,9,0" />
+                        <TextBlock Text="Letras en vivo" FontSize="15.5" FontWeight="Bold" Foreground="#F2F8F7"
+                                   VerticalAlignment="Center" />
+                        <Border Background="#1825E8A4" BorderBrush="#5925E8A4" BorderThickness="1"
+                                CornerRadius="11" Padding="9,2.5" Margin="10,0,0,0" VerticalAlignment="Center">
+                            <TextBlock x:Name="SyncBadgeText" Text="SÍNCRONAS" FontSize="9.5" FontWeight="Bold"
+                                       Foreground="#25E8A4" />
                         </Border>
-                        <StackPanel>
-                            <TextBlock Text="{Binding Status}" FontWeight="SemiBold" FontSize="18" TextWrapping="Wrap"
-                                       Foreground="{DynamicResource InkBrush}" AutomationProperties.LiveSetting="Polite" />
-                            <StackPanel>
-                                <StackPanel.Style>
-                                    <Style TargetType="StackPanel">
-                                        <Setter Property="Visibility" Value="Collapsed" />
+                    </StackPanel>
+
+                    <!-- Right Toolbar: LRC Source Pill + Font Size + Fullscreen Button from Guide/Letra.png -->
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                        <Button x:Name="LrcOptionsBtn" Style="{StaticResource LyricsHeaderPillBtn}" Height="34"
+                                Padding="12,0" Margin="0,0,8,0" Click="OpenLrcMenu"
+                                ToolTip="Opciones de archivo de letra (.lrc)">
+                            <StackPanel Orientation="Horizontal">
+                                <Ellipse Width="5" Height="5" Fill="#25E8A4" VerticalAlignment="Center" Margin="0,0,6,0" />
+                                <TextBlock x:Name="SourcePillLabel" Text="LRCLIB • LRC" FontSize="10.5"
+                                           FontWeight="SemiBold" Foreground="#B8D4D1" />
+                            </StackPanel>
+                        </Button>
+
+                        <StackPanel x:Name="ScaleControls" Orientation="Horizontal" Margin="0,0,8,0" IsEnabled="{Binding HasLyrics}">
+                            <Button x:Name="SmallerLyrics" Content="−" ToolTip="Reducir tamaño de letra"
+                                    Style="{StaticResource TextSizeArrow}" Click="DecreaseTextSize" />
+                            <TextBlock x:Name="LyricsScaleLabel" Text="100 %" Width="42" FontSize="11.5" TextAlignment="Center"
+                                       VerticalAlignment="Center" Foreground="#9DB8B5" />
+                            <Button x:Name="LargerLyrics" Content="+" ToolTip="Aumentar tamaño de letra"
+                                    Style="{StaticResource TextSizeArrow}" Click="IncreaseTextSize" />
+                        </StackPanel>
+
+                        <!-- Fullscreen Toggle Button matching Guide/Letra.png top-right corner -->
+                        <Button x:Name="FullScreenButton" Width="36" Height="36" Padding="0"
+                                Click="RequestFullScreenToggle"
+                                ToolTip="Pantalla completa inmersiva (F11)"
+                                AutomationProperties.Name="Alternar pantalla completa">
+                            <Button.Style>
+                                <Style TargetType="Button" BasedOn="{StaticResource LyricsHeaderPillBtn}">
+                                    <Setter Property="Width" Value="36" />
+                                    <Setter Property="Height" Value="36" />
+                                    <Setter Property="Padding" Value="0" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsFullScreen, ElementName=RootView}" Value="True">
+                                            <Setter Property="Background" Value="#1A4D45" />
+                                            <Setter Property="BorderBrush" Value="#25E8A4" />
+                                            <Setter Property="ToolTip" Value="Salir de pantalla completa (Esc / F11)" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Button.Style>
+                            <Grid Width="15" Height="15">
+                                <!-- Diagonal Expand Icon (↗↙) matching Letra.png -->
+                                <Path Data="M 9,1 L 14,1 L 14,6 M 14,1 L 8.5,6.5 M 6,14 L 1,14 L 1,9 M 1,14 L 6.5,8.5"
+                                      Stroke="#E6F4F2" StrokeThickness="1.55"
+                                      StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round">
+                                    <Path.Style>
+                                        <Style TargetType="Path">
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding IsFullScreen, ElementName=RootView}" Value="True">
+                                                    <Setter Property="Visibility" Value="Collapsed" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Path.Style>
+                                </Path>
+                                <!-- Diagonal Exit Fullscreen Icon -->
+                                <Path Data="M 14,1 L 9,6 M 9,2 L 9,6 L 13,6 M 1,14 L 6,9 M 2,9 L 6,9 L 6,13"
+                                      Stroke="#25E8A4" StrokeThickness="1.55"
+                                      StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round">
+                                    <Path.Style>
+                                        <Style TargetType="Path">
+                                            <Setter Property="Visibility" Value="Collapsed" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding IsFullScreen, ElementName=RootView}" Value="True">
+                                                    <Setter Property="Visibility" Value="Visible" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Path.Style>
+                                </Path>
+                            </Grid>
+                        </Button>
+                    </StackPanel>
+                </Grid>
+
+                <!-- Main Stage: Left Track Hero + Right Synchronized Verses (Guide/Letra.png) -->
+                <DockPanel x:Name="ContentStage" Grid.Row="1">
+                    <StackPanel x:Name="TrackPanel" DockPanel.Dock="Left" VerticalAlignment="Center"
+                                DataContext="{Binding DataContext, RelativeSource={RelativeSource AncestorType=Window}}">
+                        <StackPanel x:Name="NowPlayingBadgeRow" Orientation="Horizontal" Margin="2,0,0,10">
+                            <TextBlock Text="NOW PLAYING" FontSize="10.5" FontWeight="Bold" Foreground="#9DB8B5" />
+                            <Ellipse Width="6" Height="6" Fill="#25E8A4" Margin="8,0,0,0" VerticalAlignment="Center">
+                                <Ellipse.Style>
+                                    <Style TargetType="Ellipse">
+                                        <Setter Property="Opacity" Value="0.4" />
                                         <Style.Triggers>
-                                            <DataTrigger Binding="{Binding CanRetry}" Value="True">
-                                                <Setter Property="Visibility" Value="Visible" />
+                                            <DataTrigger Binding="{Binding IsPlaying}" Value="True">
+                                                <Setter Property="Opacity" Value="1" />
                                             </DataTrigger>
                                         </Style.Triggers>
                                     </Style>
-                                </StackPanel.Style>
-                                <TextBlock Text="Puedes poner un archivo .lrc con el mismo nombre junto a la canción."
-                                           Foreground="{DynamicResource SecondaryBrush}" TextWrapping="Wrap" FontSize="12" Margin="0,3,0,6" />
-                                <Button x:Name="RetryLyricsButton" Content="Buscar de nuevo" Style="{DynamicResource StatusAction}"
-                                        Click="RetryLyrics" />
-                            </StackPanel>
+                                </Ellipse.Style>
+                            </Ellipse>
                         </StackPanel>
-                    </DockPanel>
-                </Border>
-            </ScrollViewer>
-            <ListBox x:Name="LinesList" Grid.Row="1" ItemsSource="{Binding Rows}" Background="Transparent"
-                     BorderThickness="0" AutomationProperties.Name="Letra sincronizada"
-                     ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.PanningMode="VerticalOnly"
-                     VirtualizingPanel.VirtualizationMode="Recycling" VirtualizingPanel.ScrollUnit="Pixel"
-                     PreviewMouseWheel="ManualWheel" PreviewMouseDown="ManualClick" PreviewKeyDown="ManualKey"
-                     PreviewTouchMove="ManualTouch">
-                <ListBox.Style>
-                    <Style TargetType="ListBox">
-                        <Style.Triggers><DataTrigger Binding="{Binding Rows.Count}" Value="0">
-                            <Setter Property="Visibility" Value="Collapsed" />
-                        </DataTrigger></Style.Triggers>
-                    </Style>
-                </ListBox.Style>
-                <ListBox.ItemContainerStyle>
-                    <Style TargetType="ListBoxItem">
-                        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
-                        <Setter Property="Focusable" Value="False" />
-                        <Setter Property="Template">
-                            <Setter.Value><ControlTemplate TargetType="ListBoxItem"><ContentPresenter /></ControlTemplate></Setter.Value>
-                        </Setter>
-                    </Style>
-                </ListBox.ItemContainerStyle>
-                <ListBox.Resources>
-                    <Style x:Key="VerseButton" TargetType="Button">
-                        <Setter Property="Cursor" Value="Hand" />
-                        <Setter Property="AutomationProperties.Name" Value="{Binding Text}" />
-                        <Setter Property="ToolTip" Value="Saltar a este verso" />
-                        <Setter Property="Template">
-                            <Setter.Value>
+
+                        <Border x:Name="Artwork" CornerRadius="18" HorizontalAlignment="Left"
+                                BorderBrush="#402DE2A8" BorderThickness="1">
+                            <Border.Background>
+                                <ImageBrush ImageSource="{Binding CoverImage, TargetNullValue={StaticResource FallbackCover}}"
+                                            Stretch="UniformToFill" RenderOptions.BitmapScalingMode="HighQuality" />
+                            </Border.Background>
+                        </Border>
+
+                        <Grid x:Name="TrackInfo" VerticalAlignment="Center">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Margin="0,0,8,0">
+                                <TextBlock Text="{Binding CoverSong.DisplayName, FallbackValue=Sin pista activa}"
+                                           FontSize="24" FontWeight="Bold" Foreground="#F2F8F7"
+                                           TextTrimming="CharacterEllipsis" ToolTip="{Binding CoverSong.DisplayName}" />
+                                <TextBlock Text="{Binding CoverDescription}" FontSize="13.5" Foreground="#9DB8B5"
+                                           Margin="0,3,0,0" TextTrimming="CharacterEllipsis" ToolTip="{Binding CoverDescription}" />
+                                <WrapPanel x:Name="QualityRow" Margin="0,10,0,0">
+                                    <WrapPanel.Style>
+                                        <Style TargetType="WrapPanel">
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding CoverSong}" Value="{x:Null}">
+                                                    <Setter Property="Visibility" Value="Collapsed" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </WrapPanel.Style>
+                                    <Border BorderBrush="#6625E8A4" BorderThickness="1" Background="#1A25E8A4"
+                                            CornerRadius="5" Padding="7,2" Margin="0,0,8,0">
+                                        <TextBlock Text="{Binding CoverQualityBadge}" FontSize="9.5" FontWeight="Bold" Foreground="#25E8A4" />
+                                    </Border>
+                                    <TextBlock Text="{Binding CoverAudioDetails}" FontSize="11.5" Foreground="#8BA8A5" VerticalAlignment="Center" />
+                                </WrapPanel>
+                            </StackPanel>
+
+                            <ToggleButton Grid.Column="1" VerticalAlignment="Top" Margin="0,2,0,0"
+                                          IsChecked="{Binding CoverRow.IsFavorite, Mode=TwoWay, FallbackValue=False}"
+                                          AutomationProperties.Name="Favorita">
+                                <ToggleButton.Style>
+                                    <Style TargetType="ToggleButton" BasedOn="{StaticResource FavoriteToggle}">
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding CoverRow}" Value="{x:Null}">
+                                                <Setter Property="IsEnabled" Value="False" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </ToggleButton.Style>
+                            </ToggleButton>
+                        </Grid>
+                    </StackPanel>
+
+                    <!-- Verses Stage -->
+                    <Grid x:Name="VersePanel">
+                        <!-- Empty / Loading / Error State Card (MAUI LyricsPage parity with Añadir letra) -->
+                        <ScrollViewer x:Name="LyricsState" VerticalAlignment="Center" HorizontalAlignment="Center"
+                                      VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+                            <ScrollViewer.Style>
+                                <Style TargetType="ScrollViewer">
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding HasLyrics}" Value="True">
+                                            <Setter Property="Visibility" Value="Collapsed" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </ScrollViewer.Style>
+                            <Border Background="#D90B1D22" BorderBrush="#292DE2A8" BorderThickness="1"
+                                    CornerRadius="18" Padding="18,16" MaxWidth="420">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="44" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <Border Background="#0D3B38" BorderBrush="#4D25E8A4" BorderThickness="1"
+                                            CornerRadius="13" Width="44" Height="44" VerticalAlignment="Top">
+                                        <TextBlock Text="&#xE8A4;" Style="{DynamicResource StatusGlyph}" FontSize="19" />
+                                    </Border>
+                                    <StackPanel Grid.Column="1" Margin="14,0,0,0">
+                                        <Border HorizontalAlignment="Left" Background="#081A1F" BorderBrush="#292DE2A8"
+                                                BorderThickness="1" CornerRadius="5" Padding="7,2" Margin="0,0,0,6">
+                                            <TextBlock Text="LETRAS" FontSize="9.5" FontWeight="Bold" Foreground="#8BA8A5" />
+                                        </Border>
+                                        <TextBlock Text="{Binding Status}" FontWeight="Bold" FontSize="17" TextWrapping="Wrap"
+                                                   Foreground="{DynamicResource InkBrush}" AutomationProperties.LiveSetting="Polite" />
+                                        <TextBlock Text="Puedes buscar coincidencias en LRCLIB o asociar un archivo .lrc sincronizado desde tu equipo."
+                                                   Foreground="#8BA8A5" TextWrapping="Wrap" FontSize="12.5" Margin="0,4,0,10" />
+                                        <WrapPanel>
+                                            <Button x:Name="RetryLyricsButton" Content="Buscar letra" Click="RetryLyrics"
+                                                    Background="#25E8A4" Foreground="#041813" FontWeight="Bold"
+                                                    Padding="14,6" Margin="0,0,8,4">
+                                                <Button.Style>
+                                                    <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+                                                        <Setter Property="Visibility" Value="Collapsed" />
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding CanRetry}" Value="True">
+                                                                <Setter Property="Visibility" Value="Visible" />
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </Button.Style>
+                                            </Button>
+                                            <Button Content="Añadir letra (.lrc)" Click="AddLocalLrc"
+                                                    Style="{DynamicResource StatusAction}" Padding="13,6" Margin="0,0,0,4" />
+                                        </WrapPanel>
+                                    </StackPanel>
+                                </Grid>
+                            </Border>
+                        </ScrollViewer>
+
+                        <!-- Synchronized Karaoke Lines List -->
+                        <ListBox x:Name="LinesList" ItemsSource="{Binding Rows}" Background="Transparent"
+                                 BorderThickness="0" AutomationProperties.Name="Letra sincronizada"
+                                 ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.PanningMode="VerticalOnly"
+                                 VirtualizingPanel.VirtualizationMode="Recycling" VirtualizingPanel.ScrollUnit="Pixel"
+                                 PreviewMouseWheel="ManualWheel" PreviewMouseDown="ManualClick" PreviewKeyDown="ManualKey"
+                                 PreviewTouchMove="ManualTouch">
+                            <ListBox.Style>
+                                <Style TargetType="ListBox">
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding Rows.Count}" Value="0">
+                                            <Setter Property="Visibility" Value="Collapsed" />
+                                        </DataTrigger>
+                                        <DataTrigger Binding="{Binding DataContext.RealtimeLyrics, RelativeSource={RelativeSource AncestorType=Window}}" Value="False">
+                                            <Setter Property="Visibility" Value="Collapsed" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </ListBox.Style>
+                            <ListBox.ItemContainerStyle>
+                                <Style TargetType="ListBoxItem">
+                                    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                                    <Setter Property="Focusable" Value="False" />
+                                    <Setter Property="Template">
+                                        <Setter.Value><ControlTemplate TargetType="ListBoxItem"><ContentPresenter /></ControlTemplate></Setter.Value>
+                                    </Setter>
+                                </Style>
+                            </ListBox.ItemContainerStyle>
+                            <ListBox.Resources>
+                                <Style x:Key="VerseButton" TargetType="Button">
+                                    <Setter Property="Cursor" Value="Hand" />
+                                    <Setter Property="AutomationProperties.Name" Value="{Binding Text}" />
+                                    <Setter Property="ToolTip" Value="Saltar a este verso" />
+                                    <Setter Property="Template">
+                                        <Setter.Value>
+                                            <ControlTemplate TargetType="Button">
+                                                <Border x:Name="Surface" Background="Transparent" BorderBrush="Transparent" BorderThickness="1" CornerRadius="10">
+                                                    <Grid>
+                                                        <Border x:Name="ActiveMarker" Width="3.5" Margin="2,9,0,9"
+                                                                HorizontalAlignment="Left" CornerRadius="2"
+                                                                Background="#25E8A4" Visibility="Hidden" />
+                                                        <ContentPresenter />
+                                                    </Grid>
+                                                </Border>
+                                                <ControlTemplate.Triggers>
+                                                    <DataTrigger Binding="{Binding IsActive}" Value="True">
+                                                        <Setter TargetName="ActiveMarker" Property="Visibility" Value="Visible" />
+                                                    </DataTrigger>
+                                                    <DataTrigger Binding="{Binding Text}" Value="">
+                                                        <Setter TargetName="ActiveMarker" Property="Visibility" Value="Hidden" />
+                                                    </DataTrigger>
+                                                    <Trigger Property="IsMouseOver" Value="True">
+                                                        <Setter TargetName="Surface" Property="Background" Value="#1F25E8A4" />
+                                                    </Trigger>
+                                                    <Trigger Property="IsKeyboardFocused" Value="True">
+                                                        <Setter TargetName="Surface" Property="BorderBrush" Value="#25E8A4" />
+                                                    </Trigger>
+                                                </ControlTemplate.Triggers>
+                                            </ControlTemplate>
+                                        </Setter.Value>
+                                    </Setter>
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding Text}" Value="">
+                                            <Setter Property="IsEnabled" Value="False" />
+                                        </DataTrigger>
+                                        <DataTrigger Binding="{Binding DataContext.CanSeek, RelativeSource={RelativeSource AncestorType=Window}}" Value="False">
+                                            <Setter Property="IsEnabled" Value="False" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                                <DataTemplate x:Key="VerseContent">
+                                    <views:KaraokeTextBlock VerseText="{Binding Text}" LitTextLength="{Binding LitTextLength}"
+                                                            TextWrapping="Wrap" FontWeight="Bold" Margin="18,9,8,9"
+                                                            Tag="{DynamicResource {x:Static SystemParameters.ClientAreaAnimationKey}}">
+                                        <views:KaraokeTextBlock.Style>
+                                            <Style TargetType="TextBlock">
+                                                <Setter Property="FontSize" Value="{DynamicResource VerseSize}" />
+                                                <Setter Property="Foreground" Value="#6E9496" />
+                                                <Setter Property="Opacity" Value="0.62" />
+                                                <Setter Property="RenderTransform">
+                                                    <Setter.Value><TranslateTransform /></Setter.Value>
+                                                </Setter>
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding Emphasis}" Value="Nearby">
+                                                        <Setter Property="Foreground" Value="#B8D4D2" />
+                                                        <Setter Property="Opacity" Value="0.86" />
+                                                    </DataTrigger>
+                                                    <DataTrigger Binding="{Binding IsActive}" Value="True">
+                                                        <Setter Property="FontSize" Value="{DynamicResource ActiveVerseSize}" />
+                                                        <Setter Property="Foreground" Value="#F2F8F7" />
+                                                        <Setter Property="Opacity" Value="1" />
+                                                    </DataTrigger>
+                                                    <MultiDataTrigger>
+                                                        <MultiDataTrigger.Conditions>
+                                                            <Condition Binding="{Binding IsActive}" Value="False" />
+                                                            <Condition Binding="{Binding DataContext.DimInactiveLyrics, RelativeSource={RelativeSource AncestorType=Window}}" Value="False" />
+                                                        </MultiDataTrigger.Conditions>
+                                                        <Setter Property="Foreground" Value="{DynamicResource InkBrush}" />
+                                                        <Setter Property="Opacity" Value="0.92" />
+                                                    </MultiDataTrigger>
+                                                    <MultiDataTrigger>
+                                                        <MultiDataTrigger.Conditions>
+                                                            <Condition Binding="{Binding IsActive}" Value="True" />
+                                                            <Condition Binding="{Binding Tag, RelativeSource={RelativeSource Self}}" Value="True" />
+                                                        </MultiDataTrigger.Conditions>
+                                                        <MultiDataTrigger.EnterActions>
+                                                            <BeginStoryboard Name="HighlightVerse">
+                                                                <Storyboard FillBehavior="Stop">
+                                                                    <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(TranslateTransform.X)"
+                                                                                     From="-8" To="0" Duration="0:0:0.28">
+                                                                        <DoubleAnimation.EasingFunction>
+                                                                            <CubicEase EasingMode="EaseOut" />
+                                                                        </DoubleAnimation.EasingFunction>
+                                                                    </DoubleAnimation>
+                                                                    <DoubleAnimation Storyboard.TargetProperty="Opacity"
+                                                                                     From="0.76" To="1" Duration="0:0:0.22" />
+                                                                </Storyboard>
+                                                            </BeginStoryboard>
+                                                        </MultiDataTrigger.EnterActions>
+                                                        <MultiDataTrigger.ExitActions>
+                                                            <RemoveStoryboard BeginStoryboardName="HighlightVerse" />
+                                                        </MultiDataTrigger.ExitActions>
+                                                    </MultiDataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </views:KaraokeTextBlock.Style>
+                                    </views:KaraokeTextBlock>
+                                </DataTemplate>
+                            </ListBox.Resources>
+                            <ListBox.ItemTemplate>
+                                <DataTemplate>
+                                    <Button Style="{StaticResource VerseButton}" Click="SeekToVerse"
+                                            Content="{Binding}" ContentTemplate="{StaticResource VerseContent}" />
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+
+                        <!-- Plain or Continuous Reading ScrollViewer -->
+                        <ScrollViewer x:Name="PlainScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
+                                      Visibility="Collapsed">
+                            <TextBlock x:Name="PlainBodyText" TextWrapping="Wrap" FontWeight="SemiBold"
+                                       FontSize="{DynamicResource PlainVerseSize}" LineHeight="{DynamicResource PlainVerseLineHeight}"
+                                       Margin="18,8,8,20" Foreground="#DCECEB" />
+                        </ScrollViewer>
+
+                        <!-- MAUI Floating "● Volver al verso" Pill Button when manual scroll pauses auto-follow -->
+                        <Button x:Name="ResumeFollowButton" Click="ResumeFollowingNow" Visibility="Collapsed"
+                                HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,14"
+                                Padding="16,8" Cursor="Hand" AutomationProperties.Name="Volver al verso actual">
+                            <Button.Template>
                                 <ControlTemplate TargetType="Button">
-                                    <Border x:Name="Surface" Background="Transparent" BorderBrush="Transparent" BorderThickness="1" CornerRadius="6">
-                                        <Grid>
-                                            <Border x:Name="ActiveMarker" Width="3" Margin="3,9,0,9"
-                                                    HorizontalAlignment="Left" CornerRadius="2"
-                                                    Background="{DynamicResource AccentBrush}" Visibility="Hidden" />
-                                            <ContentPresenter />
-                                        </Grid>
+                                    <Border x:Name="PillBg" Background="#EB0D3B38" BorderBrush="#8025E8A4" BorderThickness="1"
+                                            CornerRadius="18" Padding="{TemplateBinding Padding}">
+                                        <StackPanel Orientation="Horizontal">
+                                            <Ellipse Width="7" Height="7" Fill="#25E8A4" VerticalAlignment="Center" Margin="0,0,8,0" />
+                                            <TextBlock Text="Volver al verso" FontSize="12.5" FontWeight="Bold" Foreground="#25E8A4" />
+                                        </StackPanel>
                                     </Border>
                                     <ControlTemplate.Triggers>
-                                        <DataTrigger Binding="{Binding IsActive}" Value="True">
-                                            <Setter TargetName="ActiveMarker" Property="Visibility" Value="Visible" />
-                                        </DataTrigger>
-                                        <DataTrigger Binding="{Binding Text}" Value="">
-                                            <Setter TargetName="ActiveMarker" Property="Visibility" Value="Hidden" />
-                                        </DataTrigger>
                                         <Trigger Property="IsMouseOver" Value="True">
-                                            <Setter TargetName="Surface" Property="Background" Value="{DynamicResource RaisedBrush}" />
-                                        </Trigger>
-                                        <Trigger Property="IsKeyboardFocused" Value="True">
-                                            <Setter TargetName="Surface" Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+                                            <Setter TargetName="PillBg" Property="Background" Value="#14564A" />
                                         </Trigger>
                                     </ControlTemplate.Triggers>
                                 </ControlTemplate>
-                            </Setter.Value>
-                        </Setter>
-                        <Style.Triggers>
-                            <DataTrigger Binding="{Binding Text}" Value="">
-                                <Setter Property="IsEnabled" Value="False" />
-                            </DataTrigger>
-                            <DataTrigger Binding="{Binding DataContext.CanSeek, RelativeSource={RelativeSource AncestorType=Window}}" Value="False">
-                                <Setter Property="IsEnabled" Value="False" />
-                            </DataTrigger>
-                        </Style.Triggers>
-                    </Style>
-                    <DataTemplate x:Key="VerseContent">
-                        <views:KaraokeTextBlock VerseText="{Binding Text}" LitTextLength="{Binding LitTextLength}"
-                                                TextWrapping="Wrap" FontWeight="SemiBold" Margin="18,8,6,8"
-                                                Tag="{DynamicResource {x:Static SystemParameters.ClientAreaAnimationKey}}">
-                            <views:KaraokeTextBlock.Style>
-                                <Style TargetType="TextBlock">
-                                    <Setter Property="FontSize" Value="{DynamicResource VerseSize}" />
-                                    <Setter Property="Foreground" Value="{DynamicResource SecondaryBrush}" />
-                                    <Setter Property="RenderTransform">
-                                        <Setter.Value><TranslateTransform /></Setter.Value>
-                                    </Setter>
-                                    <Style.Triggers>
-                                        <DataTrigger Binding="{Binding Emphasis}" Value="Nearby">
-                                            <Setter Property="Foreground" Value="{DynamicResource InkBrush}" />
-                                            <Setter Property="Opacity" Value="0.8" />
-                                        </DataTrigger>
-                                        <DataTrigger Binding="{Binding IsActive}" Value="True">
-                                            <Setter Property="FontSize" Value="{DynamicResource ActiveVerseSize}" />
-                                        </DataTrigger>
-                                        <MultiDataTrigger>
-                                            <MultiDataTrigger.Conditions>
-                                                <Condition Binding="{Binding IsActive}" Value="False" />
-                                                <Condition Binding="{Binding DataContext.DimInactiveLyrics, RelativeSource={RelativeSource AncestorType=Window}}" Value="False" />
-                                            </MultiDataTrigger.Conditions>
-                                            <Setter Property="Foreground" Value="{DynamicResource InkBrush}" />
-                                            <Setter Property="Opacity" Value="1" />
-                                        </MultiDataTrigger>
-                                        <MultiDataTrigger>
-                                            <MultiDataTrigger.Conditions>
-                                                <Condition Binding="{Binding IsActive}" Value="True" />
-                                                <Condition Binding="{Binding Tag, RelativeSource={RelativeSource Self}}" Value="True" />
-                                            </MultiDataTrigger.Conditions>
-                                            <MultiDataTrigger.EnterActions>
-                                                <BeginStoryboard Name="HighlightVerse">
-                                                    <Storyboard FillBehavior="Stop">
-                                                        <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(TranslateTransform.X)"
-                                                                         From="-8" To="0" Duration="0:0:0.28">
-                                                            <DoubleAnimation.EasingFunction>
-                                                                <CubicEase EasingMode="EaseOut" />
-                                                            </DoubleAnimation.EasingFunction>
-                                                        </DoubleAnimation>
-                                                        <DoubleAnimation Storyboard.TargetProperty="Opacity"
-                                                                         From="0.76" To="1" Duration="0:0:0.22" />
-                                                    </Storyboard>
-                                                </BeginStoryboard>
-                                            </MultiDataTrigger.EnterActions>
-                                            <MultiDataTrigger.ExitActions>
-                                                <RemoveStoryboard BeginStoryboardName="HighlightVerse" />
-                                            </MultiDataTrigger.ExitActions>
-                                        </MultiDataTrigger>
-                                    </Style.Triggers>
-                                </Style>
-                            </views:KaraokeTextBlock.Style>
-                        </views:KaraokeTextBlock>
-                    </DataTemplate>
-                </ListBox.Resources>
-                <ListBox.ItemTemplate>
-                    <DataTemplate>
-                        <Button Style="{StaticResource VerseButton}" Click="SeekToVerse"
-                                Content="{Binding}" ContentTemplate="{StaticResource VerseContent}" />
-                    </DataTemplate>
-                </ListBox.ItemTemplate>
-            </ListBox>
-            <ScrollViewer x:Name="PlainScroll" Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-                <ScrollViewer.Style>
-                    <Style TargetType="ScrollViewer">
-                        <Style.Triggers><DataTrigger Binding="{Binding PlainText}" Value="{x:Null}">
-                            <Setter Property="Visibility" Value="Collapsed" />
-                        </DataTrigger></Style.Triggers>
-                    </Style>
-                </ScrollViewer.Style>
-                <TextBlock Text="{Binding PlainText}" TextWrapping="Wrap" FontSize="{DynamicResource PlainVerseSize}" LineHeight="{DynamicResource PlainVerseLineHeight}"
-                           Margin="18,8,6,8" Foreground="{DynamicResource InkBrush}" />
-            </ScrollViewer>
+                            </Button.Template>
+                        </Button>
+                    </Grid>
+                </DockPanel>
+            </Grid>
         </Grid>
-    </DockPanel>
+    </Border>
 </UserControl>

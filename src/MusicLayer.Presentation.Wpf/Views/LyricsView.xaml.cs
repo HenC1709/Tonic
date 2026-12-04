@@ -2,12 +2,13 @@ using System.ComponentModel;
 using System.Diagnostics;
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
+using MusicLayer.Application.UseCases.Lyrics;
+using MusicLayer.Presentation.Wpf.ViewModels;
 using MusicLayer.Shared.ViewModels;
 
 namespace MusicLayer.Presentation.Wpf.Views;
@@ -19,16 +20,29 @@ public partial class LyricsView : UserControl
     private const int TextScaleStep = 10;
     private int textScale = 100;
     private LyricsViewModel? model;
+    private MainViewModel? windowModel;
     private DispatcherOperation? pendingFollow;
     private readonly DispatcherTimer scrollTimer = new(DispatcherPriority.Render)
     {
         Interval = TimeSpan.FromMilliseconds(16)
     };
-    private readonly DispatcherTimer manualScrollTimer = new() { Interval = TimeSpan.FromSeconds(3) };
+    private readonly DispatcherTimer manualScrollTimer = new() { Interval = TimeSpan.FromSeconds(4) };
     private ScrollViewer? scrolling;
     private double startOffset;
     private double targetOffset;
     private long scrollStarted;
+
+    public event RoutedEventHandler? FullScreenToggleRequested;
+
+    public static readonly DependencyProperty IsFullScreenProperty = DependencyProperty.Register(
+        nameof(IsFullScreen), typeof(bool), typeof(LyricsView),
+        new PropertyMetadata(false, (view, _) => ((LyricsView)view).UpdateLayoutForSize()));
+
+    public bool IsFullScreen
+    {
+        get => (bool)GetValue(IsFullScreenProperty);
+        set => SetValue(IsFullScreenProperty, value);
+    }
 
     public static readonly DependencyProperty FollowLyricsProperty = DependencyProperty.Register(
         nameof(FollowLyrics), typeof(bool), typeof(LyricsView),
@@ -56,16 +70,23 @@ public partial class LyricsView : UserControl
         ApplyTextSizes(0, compact: true);
         scrollTimer.Tick += AnimateScroll;
         manualScrollTimer.Tick += ResumeAfterScrolling;
-        IsVisibleChanged += (_, _) => FollowActive();
+        IsVisibleChanged += (_, _) =>
+        {
+            SyncPresentationState();
+            FollowActive();
+        };
     }
+
+    private void RequestFullScreenToggle(object sender, RoutedEventArgs e)
+        => FullScreenToggleRequested?.Invoke(this, e);
 
     private void UpdateAmbient(BitmapSource? cover)
     {
-        var tint = cover is null ? Color.FromRgb(54, 223, 231) : SampleCover(cover);
+        var tint = cover is null ? Color.FromRgb(37, 232, 164) : SampleCover(cover);
         TransitionTo(AmbientGlow, Color.FromRgb(
-            (byte)(10 + .13 * tint.R), (byte)(19 + .13 * tint.G), (byte)(28 + .13 * tint.B)));
+            (byte)(8 + .15 * tint.R), (byte)(20 + .15 * tint.G), (byte)(26 + .15 * tint.B)));
         TransitionTo(AmbientShade, Color.FromRgb(
-            (byte)(8 + .06 * tint.R), (byte)(19 + .06 * tint.G), (byte)(27 + .06 * tint.B)));
+            (byte)(6 + .07 * tint.R), (byte)(16 + .07 * tint.G), (byte)(22 + .07 * tint.B)));
     }
 
     private static Color SampleCover(BitmapSource cover)
@@ -105,21 +126,34 @@ public partial class LyricsView : UserControl
         stop.BeginAnimation(GradientStop.ColorProperty, animation);
     }
 
-    private void ResizeComposition(object sender, SizeChangedEventArgs e)
+    private void ResizeComposition(object sender, SizeChangedEventArgs e) => UpdateLayoutForSize();
+
+    private void UpdateLayoutForSize()
     {
-        var width = e.NewSize.Width;
-        var height = e.NewSize.Height;
-        var compact = width < 700 || height < 370;
-        var gutter = compact ? 14 : Math.Clamp(width * .035, 22, 52);
-        var cover = compact ? 46 : Math.Min(Math.Min(width * .245, height * .50), 350);
+        var width = Layout.ActualWidth;
+        var height = Layout.ActualHeight;
+        if (width <= 0 || height <= 0) return;
+
+        var compact = width < 680 || height < 360;
+        var gutter = compact ? 14 : Math.Clamp(width * (IsFullScreen ? .055 : .035), 22, 72);
+        var maxCover = IsFullScreen ? 410 : 320;
+        var cover = compact ? 52 : Math.Min(Math.Min(width * .26, height * .52), maxCover);
 
         DockPanel.SetDock(TrackPanel, compact ? Dock.Top : Dock.Left);
         TrackPanel.Orientation = compact ? Orientation.Horizontal : Orientation.Vertical;
-        TrackPanel.Margin = compact ? new Thickness(gutter, 10, gutter, 0) : new Thickness(gutter, 0, gutter, 0);
+        NowPlayingBadgeRow.Visibility = compact ? Visibility.Collapsed : Visibility.Visible;
+        QualityRow.Visibility = compact ? Visibility.Collapsed : Visibility.Visible;
+        ScaleControls.Visibility = width < 560 ? Visibility.Collapsed : Visibility.Visible;
+
+        TrackPanel.Margin = compact
+            ? new Thickness(gutter, 6, gutter, 4)
+            : new Thickness(gutter, 0, gutter * 0.85, 0);
         Artwork.Width = Artwork.Height = cover;
+        Artwork.CornerRadius = new CornerRadius(compact ? 10 : 18);
         TrackInfo.Margin = compact ? new Thickness(12, 0, 0, 0) : new Thickness(0, 16, 0, 0);
-        TrackInfo.Width = compact ? Math.Max(0, width - 2 * gutter - cover - 12) : cover;
-        VersePanel.Margin = new Thickness(gutter, compact ? 8 : gutter, gutter, compact ? 6 : gutter);
+        TrackInfo.Width = compact ? Math.Max(0, width - 2 * gutter - cover - 14) : cover;
+        VersePanel.Margin = new Thickness(compact ? gutter : 8, compact ? 6 : 12, gutter, compact ? 6 : 16);
+
         ApplyTextSizes(width, compact);
         FollowActive();
     }
@@ -131,27 +165,54 @@ public partial class LyricsView : UserControl
     {
         textScale = Math.Clamp(textScale + change, MinimumTextScale, MaximumTextScale);
         var width = Layout.ActualWidth;
-        ApplyTextSizes(width, width < 700 || Layout.ActualHeight < 370);
+        ApplyTextSizes(width, width < 680 || Layout.ActualHeight < 360);
         FollowActive();
     }
 
     private void ApplyTextSizes(double width, bool compact)
     {
-        var scale = textScale / 100d;
-        Resources["VerseSize"] = (compact ? 20d : Math.Clamp(width * .028, 24, 38)) * scale;
-        Resources["ActiveVerseSize"] = (compact ? 24d : Math.Clamp(width * .036, 30, 50)) * scale;
-        Resources["PlainVerseSize"] = 23d * scale;
-        Resources["PlainVerseLineHeight"] = 34d * scale;
+        var scale = (textScale / 100d) * (IsFullScreen ? 1.12 : 1.0);
+        Resources["VerseSize"] = (compact ? 19d : Math.Clamp(width * .026, 22, 36)) * scale;
+        Resources["ActiveVerseSize"] = (compact ? 23d : Math.Clamp(width * .035, 28, 48)) * scale;
+        Resources["PlainVerseSize"] = 21d * scale;
+        Resources["PlainVerseLineHeight"] = 32d * scale;
         LyricsScaleLabel.Text = $"{textScale} %";
         SmallerLyrics.IsEnabled = textScale > MinimumTextScale;
         LargerLyrics.IsEnabled = textScale < MaximumTextScale;
     }
 
-    private void OnLoaded(object sender, RoutedEventArgs e) => Attach(DataContext as LyricsViewModel);
-    private void OnUnloaded(object sender, RoutedEventArgs e) => Attach(null);
+    private void OnLoaded(object sender, RoutedEventArgs e)
+    {
+        AttachWindowModel(Window.GetWindow(this)?.DataContext as MainViewModel);
+        Attach(DataContext as LyricsViewModel);
+    }
+
+    private void OnUnloaded(object sender, RoutedEventArgs e)
+    {
+        AttachWindowModel(null);
+        Attach(null);
+    }
+
     private void ContextChanged(object sender, DependencyPropertyChangedEventArgs e)
     {
         if (IsLoaded) Attach(e.NewValue as LyricsViewModel);
+    }
+
+    private void AttachWindowModel(MainViewModel? main)
+    {
+        if (ReferenceEquals(windowModel, main)) return;
+        if (windowModel is not null) windowModel.PropertyChanged -= OnWindowModelChanged;
+        windowModel = main;
+        if (windowModel is not null) windowModel.PropertyChanged += OnWindowModelChanged;
+    }
+
+    private void OnWindowModelChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(MainViewModel.RealtimeLyrics))
+        {
+            SyncPresentationState();
+            FollowActive();
+        }
     }
 
     private void Attach(LyricsViewModel? value)
@@ -160,6 +221,7 @@ public partial class LyricsView : UserControl
         model = value;
         if (model is not null) model.PropertyChanged += OnLyricsChanged;
         ResetFollowing();
+        SyncPresentationState();
         FollowActive();
     }
 
@@ -171,14 +233,112 @@ public partial class LyricsView : UserControl
             PlainScroll.ScrollToTop();
             FindScrollViewer(LinesList)?.ScrollToTop();
         }
-        if (e.PropertyName == nameof(LyricsViewModel.ActiveLineIndex)) FollowActive();
+        if (e.PropertyName is nameof(LyricsViewModel.Rows)
+            or nameof(LyricsViewModel.PlainText)
+            or nameof(LyricsViewModel.Status)
+            or nameof(LyricsViewModel.DocumentKind)
+            or nameof(LyricsViewModel.UsesLocalFile))
+        {
+            SyncPresentationState();
+        }
+        if (e.PropertyName == nameof(LyricsViewModel.ActiveLineIndex))
+        {
+            UpdateResumeButtonVisibility();
+            FollowActive();
+        }
+    }
+
+    private void SyncPresentationState()
+    {
+        if (model is not { } lyrics) return;
+
+        bool realtime = windowModel?.RealtimeLyrics ?? true;
+        var kind = lyrics.DocumentKind;
+
+        SyncBadgeText.Text = kind switch
+        {
+            LyricsDocumentKind.Synchronized => realtime ? "SÍNCRONAS" : "LECTURA",
+            LyricsDocumentKind.Plain => "SIN TIEMPOS",
+            LyricsDocumentKind.Instrumental => "INSTRUMENTAL",
+            null => "BUSCANDO",
+            _ => "SIN LETRA"
+        };
+
+        SourcePillLabel.Text = lyrics.UsesLocalFile ? "LRC LOCAL" : "LRCLIB • LRC";
+
+        bool showPlain = kind == LyricsDocumentKind.Plain || (kind == LyricsDocumentKind.Synchronized && !realtime);
+        PlainScroll.Visibility = showPlain ? Visibility.Visible : Visibility.Collapsed;
+        if (showPlain)
+        {
+            PlainBodyText.Text = kind == LyricsDocumentKind.Synchronized && !realtime
+                ? string.Join("\n", lyrics.Rows.Where(r => !string.IsNullOrWhiteSpace(r.Text)).Select(r => r.Text))
+                : (lyrics.PlainText ?? "");
+        }
+
+        UpdateResumeButtonVisibility();
+    }
+
+    private void UpdateResumeButtonVisibility()
+    {
+        bool show = manualScrollTimer.IsEnabled
+            && FollowLyrics
+            && (windowModel?.RealtimeLyrics ?? true)
+            && model is { DocumentKind: LyricsDocumentKind.Synchronized, ActiveLineIndex: >= 0 };
+        ResumeFollowButton.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private void ResumeFollowingNow(object sender, RoutedEventArgs e)
+    {
+        manualScrollTimer.Stop();
+        UpdateResumeButtonVisibility();
+        FollowActive();
+    }
+
+    private void OpenLrcMenu(object sender, RoutedEventArgs e)
+    {
+        var menu = new ContextMenu();
+        var importItem = new MenuItem { Header = "Añadir o reemplazar archivo .lrc…" };
+        importItem.Click += AddLocalLrc;
+        menu.Items.Add(importItem);
+
+        bool realtime = windowModel?.RealtimeLyrics ?? true;
+        var modeItem = new MenuItem
+        {
+            Header = realtime ? "Cambiar a lectura continua" : "Activar letras sincronizadas en vivo"
+        };
+        modeItem.Click += (_, _) =>
+        {
+            if (windowModel is not null)
+                windowModel.RealtimeLyrics = !windowModel.RealtimeLyrics;
+        };
+        menu.Items.Add(modeItem);
+
+        if (model?.CanRetry == true)
+        {
+            menu.Items.Add(new Separator());
+            var retryItem = new MenuItem { Header = "Volver a consultar LRCLIB" };
+            retryItem.Click += RetryLyrics;
+            menu.Items.Add(retryItem);
+        }
+
+        menu.PlacementTarget = LrcOptionsBtn;
+        menu.IsOpen = true;
+    }
+
+    private async void AddLocalLrc(object sender, RoutedEventArgs e)
+    {
+        var main = windowModel ?? Window.GetWindow(this)?.DataContext as MainViewModel;
+        if (main?.CoverSong is not { } song || model is null) return;
+        await NowPlayingView.ImportLrcFileAsync(Window.GetWindow(this), song.FilePath, model);
+        SyncPresentationState();
     }
 
     private void FollowActive()
     {
         StopFollowingMotion();
-        if (!IsLoaded || !IsVisible || !FollowLyrics || manualScrollTimer.IsEnabled ||
-            model is not { ActiveLineIndex: >= 0 } lyrics) return;
+        if (!IsLoaded || !IsVisible || !FollowLyrics || !(windowModel?.RealtimeLyrics ?? true) ||
+            manualScrollTimer.IsEnabled || model is not { ActiveLineIndex: >= 0 } lyrics)
+            return;
 
         var row = lyrics.Rows[lyrics.ActiveLineIndex];
         pendingFollow = Dispatcher.InvokeAsync(() => PositionVerse(row), DispatcherPriority.Loaded);
@@ -190,14 +350,13 @@ public partial class LyricsView : UserControl
         if (FindScrollViewer(LinesList) is not { ViewportHeight: > 0 } scroll) return;
         if (LinesList.ItemContainerGenerator.ContainerFromItem(row) is not FrameworkElement)
         {
-            // A distant seek first needs the virtualizing panel to realize the target.
             LinesList.ScrollIntoView(row);
             LinesList.UpdateLayout();
         }
         if (LinesList.ItemContainerGenerator.ContainerFromItem(row) is not FrameworkElement verse) return;
 
         var viewport = scroll.ViewportHeight;
-        var readingPosition = Math.Clamp(viewport - verse.ActualHeight, 0, viewport * .38);
+        var readingPosition = Math.Clamp(viewport - verse.ActualHeight, 0, viewport * .36);
         var top = verse.TranslatePoint(new Point(), scroll).Y;
         startOffset = scroll.VerticalOffset;
         targetOffset = Math.Clamp(startOffset + top - readingPosition, 0, scroll.ScrollableHeight);
@@ -242,12 +401,14 @@ public partial class LyricsView : UserControl
     {
         StopFollowingMotion();
         manualScrollTimer.Stop();
+        UpdateResumeButtonVisibility();
     }
 
     private void ResumeAfterScrolling(object? sender, EventArgs e)
     {
         if (Mouse.Captured is DependencyObject captured && LinesList.IsAncestorOf(captured)) return;
         manualScrollTimer.Stop();
+        UpdateResumeButtonVisibility();
         FollowActive();
     }
 
@@ -256,6 +417,7 @@ public partial class LyricsView : UserControl
         if (sender is Button { DataContext: LyricRow row } && model is not null)
         {
             manualScrollTimer.Stop();
+            UpdateResumeButtonVisibility();
             await model.SeekToLineAsync(row);
             FollowActive();
         }
@@ -271,10 +433,12 @@ public partial class LyricsView : UserControl
         StopFollowingMotion();
         manualScrollTimer.Stop();
         manualScrollTimer.Start();
+        UpdateResumeButtonVisibility();
     }
 
     private void ManualWheel(object sender, MouseWheelEventArgs e) => PauseFollowing();
     private void ManualTouch(object sender, TouchEventArgs e) => PauseFollowing();
+
     private void ManualKey(object sender, KeyEventArgs e)
     {
         if (FindScrollViewer(LinesList) is not { } scroll) return;
@@ -296,7 +460,7 @@ public partial class LyricsView : UserControl
     {
         for (var target = e.OriginalSource as Visual; target is not null; target = VisualTreeHelper.GetParent(target) as Visual)
         {
-            if (target is ScrollBar) { PauseFollowing(); break; }
+            if (target is System.Windows.Controls.Primitives.ScrollBar) { PauseFollowing(); break; }
             if (target == LinesList) break;
         }
     }

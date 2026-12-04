@@ -10,6 +10,8 @@ namespace MusicLayer.Shared.ViewModels;
 
 public enum NoticeKind { Information, Importing, Imported, FolderError, PlaybackError, Error }
 
+public enum RepeatMode { Off = 0, All = 1, One = 2 }
+
 
 
 public class MainViewModel<TCover> : INotifyPropertyChanged, IAsyncDisposable where TCover : class
@@ -52,6 +54,9 @@ public class MainViewModel<TCover> : INotifyPropertyChanged, IAsyncDisposable wh
     private int selectedIndex = -1;
     private int volumePercent = IAudioPlayer.DefaultVolumePercent;
     private int appliedVolumePercent = IAudioPlayer.DefaultVolumePercent;
+    private int unmutedVolumePercent = 80;
+    private bool syncingFolder;
+    private long lastFolderSyncTick;
     private IReadOnlyList<Song> songs = [];
 
     public MainViewModel(IAudioPlayer player, ScanMusicFolder scanner, PlaybackSession session,
@@ -142,6 +147,24 @@ public class MainViewModel<TCover> : INotifyPropertyChanged, IAsyncDisposable wh
         CoverSong?.Metadata?.AudioBitrate is int bitrate ? $"{bitrate} kb/s" : null,
         CoverSong?.Metadata?.AudioSampleRate is int hz ? $"{hz / 1000d:0.###} kHz" : null
     }.OfType<string>());
+    public bool IsCoverLossless => CoverSong?.FileFormat is "FLAC" or "WAV";
+    public string CoverQualityBadge => IsCoverLossless ? "LOSSLESS" : (CoverSong?.FileFormat ?? "");
+    public IReadOnlyList<SongRow> UpcomingQueueRows
+    {
+        get
+        {
+            int total = QueueRows.Count;
+            if (total <= 1) return [];
+            int current = CurrentQueueIndex;
+            int start = current >= 0 ? current + 1 : 0;
+            var upcoming = new List<SongRow>(Math.Min(6, total - 1));
+            for (int i = start; i < total && upcoming.Count < 6; i++)
+                upcoming.Add(QueueRows[i]);
+            for (int i = 0; i < current && upcoming.Count < 6; i++)
+                upcoming.Add(QueueRows[i]);
+            return upcoming;
+        }
+    }
     public TCover? CoverImage { get; private set; }
     // Preserve the current tint until the new artwork read resolves, including a missing cover.
     public TCover? AmbientCoverImage { get; private set; }
@@ -158,7 +181,9 @@ public class MainViewModel<TCover> : INotifyPropertyChanged, IAsyncDisposable wh
     public bool CanPlayQueueSelected => IsReady && SelectedQueueRow is not null;
     public bool CanTogglePlayback => CanStop || CanPlaySelected || CanNext;
     public bool CanNext => IsReady && HasNextInMode;
-    private bool HasNextInMode => IsShuffleEnabled ? session.HasRandomNext : session.HasNext;
+    private bool HasNextInMode => IsShuffleEnabled
+        ? session.HasRandomNext
+        : (Repeat != RepeatMode.Off ? QueueRows.Count > 0 : session.HasNext);
     public bool IsShuffleEnabled
     {
         get;
@@ -171,7 +196,27 @@ public class MainViewModel<TCover> : INotifyPropertyChanged, IAsyncDisposable wh
             Notify(nameof(CanTogglePlayback));
         }
     }
-    public bool CanPrevious => IsReady && session.HasPrevious;
+    public RepeatMode Repeat
+    {
+        get;
+        set
+        {
+            if (field == value) return;
+            field = value;
+            Notify();
+            Notify(nameof(RepeatTooltip));
+            Notify(nameof(CanNext));
+            Notify(nameof(CanTogglePlayback));
+        }
+    }
+    public string RepeatTooltip => Repeat switch
+    {
+        RepeatMode.All => "Repetir cola (activo)",
+        RepeatMode.One => "Repetir canción actual (activo)",
+        _ => "Activar repetición"
+    };
+    public void CycleRepeat() => Repeat = (RepeatMode)(((int)Repeat + 1) % 3);
+    public bool CanPrevious => IsReady && (session.HasPrevious || (CurrentSong is not null && progress is { Elapsed.TotalSeconds: > 3 }));
     public bool IsPlaying => audioState == AudioState.Playing;
     public string PlaybackLabel => audioState switch
     {
@@ -219,6 +264,32 @@ public class MainViewModel<TCover> : INotifyPropertyChanged, IAsyncDisposable wh
         set => ChangeOptions(options with { DimInactiveLyrics = value });
     }
 
+    public bool RealtimeLyrics
+    {
+        get;
+        set
+        {
+            if (field == value) return;
+            field = value;
+            Notify();
+        }
+    } = true;
+
+    public bool IsMuted => VolumePercent == 0;
+
+    public void ToggleMute()
+    {
+        if (VolumePercent > 0)
+        {
+            unmutedVolumePercent = VolumePercent;
+            VolumePercent = 0;
+        }
+        else
+        {
+            VolumePercent = unmutedVolumePercent > 0 ? unmutedVolumePercent : 80;
+        }
+    }
+
     private void ChangeOptions(PlayerOptions value, [CallerMemberName] string? property = null)
     {
         if (closing || options == value) return;
@@ -244,8 +315,10 @@ public class MainViewModel<TCover> : INotifyPropertyChanged, IAsyncDisposable wh
         set
         {
             if (closing || volumePercent == value) return;
+            if (value > 0) unmutedVolumePercent = value;
             volumePercent = value;
             Notify();
+            Notify(nameof(IsMuted));
             if (pendingVolume.IsCompleted)
                 pendingVolume = ApplyVolumeChangesAsync();
         }
@@ -280,7 +353,9 @@ public class MainViewModel<TCover> : INotifyPropertyChanged, IAsyncDisposable wh
             {
                 await setVolume.ExecuteAsync(saved.VolumePercent, lifetime.Token);
                 appliedVolumePercent = volumePercent = saved.VolumePercent;
+                if (saved.VolumePercent > 0) unmutedVolumePercent = saved.VolumePercent;
                 Notify(nameof(VolumePercent));
+                Notify(nameof(IsMuted));
             }
             catch (Exception error) when (error is not OperationCanceledException)
             {
@@ -303,6 +378,64 @@ public class MainViewModel<TCover> : INotifyPropertyChanged, IAsyncDisposable wh
     });
 
     public Task LoadFolderAsync(string folder) => RunAsync(() => LoadFolderCoreAsync(folder, restoring: false));
+
+    public async Task TrySyncFolderInBackgroundAsync(bool force = false)
+    {
+        if (!IsReady || syncingFolder || !HasImportedFolder || string.IsNullOrWhiteSpace(LibraryFolder))
+            return;
+        if (!force && Environment.TickCount64 - lastFolderSyncTick < 15_000)
+            return;
+
+        syncingFolder = true;
+        try
+        {
+            string folder = LibraryFolder;
+            var currentSnapshot = Songs;
+            IReadOnlyList<Song> discovered = await Task.Run(() => scanner.ExecuteAsync(folder, lifetime.Token), lifetime.Token);
+            lastFolderSyncTick = Environment.TickCount64;
+            if (closing || !IsReady || !StringComparer.OrdinalIgnoreCase.Equals(LibraryFolder, folder))
+                return;
+
+            bool same = discovered.Count == currentSnapshot.Count &&
+                discovered.Zip(currentSnapshot).All(pair => StringComparer.OrdinalIgnoreCase.Equals(pair.First.FilePath, pair.Second.FilePath));
+            if (same) return;
+
+            int added = discovered.Count(s => !currentSnapshot.Any(old => StringComparer.OrdinalIgnoreCase.Equals(old.FilePath, s.FilePath)));
+            bool usingLibraryQueue = ReferenceEquals(QueueRows, SongRows);
+
+            Songs = discovered;
+            SongRows = discovered.Select((song, index) => new SongRow(song, index)).ToArray();
+            Notify(nameof(SongRows));
+            Library.ReplaceRows(SongRows);
+            Playlists?.SetLibrary(SongRows);
+
+            if (CurrentSong is null)
+            {
+                await session.ReplaceQueueAsync(discovered, lifetime.Token);
+                SetQueueRows(SongRows);
+            }
+            else if (usingLibraryQueue)
+            {
+                Notify(nameof(UpcomingQueueRows));
+            }
+            Notify(nameof(CoverRow));
+
+            if (added > 0)
+            {
+                ShowStatus(added == 1
+                    ? "Biblioteca actualizada · 1 canción nueva detectada."
+                    : $"Biblioteca actualizada · {added} canciones nuevas detectadas.", NoticeKind.Imported);
+            }
+        }
+        catch (Exception)
+        {
+            // Silent background sync failure keeps playback and browsing uninterrupted (MAUI parity).
+        }
+        finally
+        {
+            syncingFolder = false;
+        }
+    }
 
     private async Task LoadFolderCoreAsync(string folder, bool restoring)
     {
@@ -329,6 +462,7 @@ public class MainViewModel<TCover> : INotifyPropertyChanged, IAsyncDisposable wh
         Notify(nameof(SongRows));
         SetQueueRows(SongRows);
         LibraryFolder = folder;
+        lastFolderSyncTick = Environment.TickCount64;
         Notify(nameof(LibraryFolder));
         Library.ReplaceRows(SongRows);
         Playlists?.SetLibrary(SongRows);
@@ -379,6 +513,7 @@ public class MainViewModel<TCover> : INotifyPropertyChanged, IAsyncDisposable wh
     {
         QueueRows = rows;
         Notify(nameof(QueueRows));
+        Notify(nameof(UpcomingQueueRows));
         Notify(nameof(SelectedQueueRow));
         Notify(nameof(CanPlayQueueSelected));
     }
@@ -387,12 +522,20 @@ public class MainViewModel<TCover> : INotifyPropertyChanged, IAsyncDisposable wh
 
     private Task PlayNextInModeAsync()
     {
-        if (!IsShuffleEnabled)
+        if (IsShuffleEnabled)
+        {
+            return session.ChooseRandomNextIndex() is int index
+                ? PlayAsync(token => session.PlayAtAsync(index, token), "No hay otra canción en la cola.")
+                : Task.CompletedTask;
+        }
+
+        if (session.HasNext)
             return PlayAsync(session.PlayNextAsync, "No hay una canción siguiente.");
 
-        return session.ChooseRandomNextIndex() is int index
-            ? PlayAsync(token => session.PlayAtAsync(index, token), "No hay otra canción en la cola.")
-            : Task.CompletedTask;
+        if (Repeat != RepeatMode.Off && QueueRows.Count > 0)
+            return PlayAsync(token => session.PlayAtAsync(0, token), "No hay una canción siguiente.");
+
+        return PlayAsync(session.PlayNextAsync, "No hay una canción siguiente.");
     }
 
     public Task RetryPlaybackAsync() => CanRetryPlayback && retryPlayback is { } start
@@ -407,8 +550,12 @@ public class MainViewModel<TCover> : INotifyPropertyChanged, IAsyncDisposable wh
         _ => CanPlaySelected ? PlaySelectedAsync() : PlayNextAsync()
     };
 
-    public Task PlayPreviousAsync() => RunTransportAsync(() =>
-        PlayAsync(session.PlayPreviousAsync, "No hay una canción anterior."));
+    public Task PlayPreviousAsync()
+    {
+        if (CurrentSong is not null && CanSeek && progress is { Elapsed.TotalSeconds: > 3 })
+            return SeekAsync(0);
+        return RunTransportAsync(() => PlayAsync(session.PlayPreviousAsync, "No hay una canción anterior."));
+    }
 
     public Task PauseAsync()
     {
@@ -556,6 +703,8 @@ public class MainViewModel<TCover> : INotifyPropertyChanged, IAsyncDisposable wh
         Notify(nameof(CoverLabel));
         Notify(nameof(CoverDescription));
         Notify(nameof(CoverAudioDetails));
+        Notify(nameof(IsCoverLossless));
+        Notify(nameof(CoverQualityBadge));
         var path = CoverSong?.FilePath;
         if (closing || path == coverPath) return;
         coverPath = path;
@@ -590,8 +739,10 @@ public class MainViewModel<TCover> : INotifyPropertyChanged, IAsyncDisposable wh
         Notify(nameof(AmbientCoverImage));
     }
 
+    public byte[]? ReadEmbeddedCoverBytes(string filePath) => coverReader.ReadEmbeddedCover(filePath);
+
     public Task<TCover?> ReadThumbnailAsync(Song song, CancellationToken token)
-        => Task.Run(() => DecodeCover(coverReader.ReadEmbeddedCover(song.FilePath), 72), token);
+        => Task.Run(() => DecodeCover(coverReader.ReadEmbeddedCover(song.FilePath), 96), token);
 
     private TCover? DecodeCover(byte[]? bytes, int width) => bytes is { Length: > 0 } ? decodeCover(bytes, width) : null;
 
@@ -623,11 +774,13 @@ public class MainViewModel<TCover> : INotifyPropertyChanged, IAsyncDisposable wh
         if (progress == value) return;
 
         var couldSeek = CanSeek;
+        var couldPrev = CanPrevious;
         progress = value;
         Notify(nameof(ProgressFraction));
         Notify(nameof(ElapsedTimeText));
         Notify(nameof(DurationText));
         if (couldSeek != CanSeek) Notify(nameof(CanSeek));
+        if (couldPrev != CanPrevious) Notify(nameof(CanPrevious));
     }
 
     private async Task ApplyVolumeChangesAsync()
@@ -756,8 +909,13 @@ public class MainViewModel<TCover> : INotifyPropertyChanged, IAsyncDisposable wh
     private Task AdvanceAfterCompletionAsync()
     {
         advanceAfterCompletion = false;
-        if (AutoAdvance && session.CurrentIndex is not null && HasNextInMode)
-            return ChangePlaybackAsync(PlayNextInModeAsync);
+        if (AutoAdvance && session.CurrentIndex is int currentIdx)
+        {
+            if (Repeat == RepeatMode.One)
+                return ChangePlaybackAsync(() => PlayAsync(token => session.PlayAtAsync(currentIdx, token), "La pista ya no está en la cola."));
+            if (HasNextInMode)
+                return ChangePlaybackAsync(PlayNextInModeAsync);
+        }
 
         ShowPlaybackFinished();
         return Task.CompletedTask;
@@ -810,6 +968,7 @@ public class MainViewModel<TCover> : INotifyPropertyChanged, IAsyncDisposable wh
         Notify(nameof(CurrentSong));
         Notify(nameof(CurrentSongIndex));
         Notify(nameof(CurrentQueueIndex));
+        Notify(nameof(UpcomingQueueRows));
         Notify(nameof(PlaybackLabel));
         Notify(nameof(CoverLabel));
         Notify(nameof(IsPlaying));

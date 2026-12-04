@@ -105,6 +105,38 @@ public sealed class PlaylistsViewModel<TCover>(IPlaylistRepository repository, F
         return SaveAsync(card.Data with { TrackPaths = [.. card.Data.TrackPaths, row.Song.FilePath] });
     }
 
+    public Task AddToPlaylistAsync(Guid playlistId, SongRow row)
+    {
+        if (!CanEdit || saved.Find(item => item.Id == playlistId) is not { } playlist) return Task.CompletedTask;
+        if (playlist.TrackPaths.Contains(row.Song.FilePath, StringComparer.OrdinalIgnoreCase))
+            return Task.CompletedTask;
+        return SaveAsync(playlist with { TrackPaths = [.. playlist.TrackPaths, row.Song.FilePath] });
+    }
+
+    public Task<bool> CreateQuickPlaylistAsync(string name, IReadOnlyList<string> trackPaths)
+    {
+        if (!CanEdit) return Task.FromResult(false);
+        name = name.Trim();
+        if (name.Length is 0 or > 80)
+        {
+            SetError("Escribe un nombre de 1 a 80 caracteres.");
+            return Task.FromResult(false);
+        }
+        if (saved.Any(playlist => StringComparer.CurrentCultureIgnoreCase.Equals(playlist.Name, name)))
+        {
+            SetError("Ya existe una playlist con ese nombre.");
+            return Task.FromResult(false);
+        }
+        var uniquePaths = trackPaths.Where(p => !string.IsNullOrWhiteSpace(p)).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+        return SaveQuickAsync(new Playlist(Guid.NewGuid(), name, uniquePaths));
+    }
+
+    private async Task<bool> SaveQuickAsync(Playlist playlist)
+    {
+        await SaveAsync(playlist);
+        return Error is null;
+    }
+
     public Task RemoveAsync(int index) => EditTracksAsync(index, paths => paths.RemoveAt(index));
 
     public Task MoveAsync(int index, int offset) => EditTracksAsync(index, paths =>

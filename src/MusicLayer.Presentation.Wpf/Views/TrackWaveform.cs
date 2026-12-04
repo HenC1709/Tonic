@@ -31,11 +31,25 @@ public sealed class TrackWaveform : FrameworkElement
         set => SetValue(ProgressProperty, value);
     }
 
-    public TrackWaveform() => IsVisibleChanged += (_, _) =>
+    public event EventHandler<double>? SeekRequested;
+
+    public TrackWaveform()
     {
-        if (IsVisible) LoadLevels();
-        else CancelLoad();
-    };
+        Cursor = System.Windows.Input.Cursors.Hand;
+        IsVisibleChanged += (_, _) =>
+        {
+            if (IsVisible) LoadLevels();
+            else CancelLoad();
+        };
+        MouseLeftButtonDown += (_, e) =>
+        {
+            if (ActualWidth > 2)
+            {
+                double fraction = Math.Clamp(e.GetPosition(this).X / ActualWidth, 0.0, 1.0);
+                SeekRequested?.Invoke(this, fraction);
+            }
+        };
+    }
 
     private void ChangeTrack()
     {

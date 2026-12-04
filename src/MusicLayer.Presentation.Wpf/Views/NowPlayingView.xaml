@@ -2,209 +2,558 @@
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:views="clr-namespace:MusicLayer.Presentation.Wpf.Views"
-             SizeChanged="ResizeView">
+             Loaded="OnLoaded" Unloaded="OnUnloaded" DataContextChanged="OnDataContextChanged"
+             SizeChanged="ResizeView" Foreground="#F2F8F7">
     <UserControl.Resources>
         <ResourceDictionary>
             <ResourceDictionary.MergedDictionaries>
                 <ResourceDictionary Source="../Resources/PlayerTheme.xaml" />
                 <ResourceDictionary Source="../Resources/LibraryTheme.xaml" />
             </ResourceDictionary.MergedDictionaries>
-            <Style x:Key="OptionalMetadata" TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
-                <Style.Triggers>
-                    <Trigger Property="Text" Value=""><Setter Property="Visibility" Value="Collapsed" /></Trigger>
-                </Style.Triggers>
-            </Style>
-            <Style x:Key="QueueRow" TargetType="ListBoxItem" BasedOn="{StaticResource SongRow}">
-                <Setter Property="Background" Value="Transparent" />
-            </Style>
             <Style TargetType="ScrollBar" BasedOn="{StaticResource SongScrollBar}" />
+            <Style x:Key="SidebarIconBtn" TargetType="Button">
+                <Setter Property="Width" Value="32" />
+                <Setter Property="Height" Value="32" />
+                <Setter Property="Padding" Value="0" />
+                <Setter Property="Cursor" Value="Hand" />
+                <Setter Property="Foreground" Value="#8BA8A5" />
+                <Setter Property="Background" Value="#990E2229" />
+                <Setter Property="BorderBrush" Value="#332DE2A8" />
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="Button">
+                            <Border x:Name="Frame" Background="{TemplateBinding Background}"
+                                    BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1" CornerRadius="16">
+                                <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                            </Border>
+                            <ControlTemplate.Triggers>
+                                <Trigger Property="IsMouseOver" Value="True">
+                                    <Setter TargetName="Frame" Property="Background" Value="#1B4348" />
+                                    <Setter Property="Foreground" Value="#F2F8F7" />
+                                </Trigger>
+                                <Trigger Property="IsEnabled" Value="False">
+                                    <Setter TargetName="Frame" Property="Opacity" Value="0.42" />
+                                </Trigger>
+                            </ControlTemplate.Triggers>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
+            <Style x:Key="QueueCompactRow" TargetType="ListBoxItem">
+                <Setter Property="Tag">
+                    <Setter.Value>
+                        <MultiBinding Converter="{StaticResource CurrentRow}">
+                            <Binding Path="Index" />
+                            <Binding Path="DataContext.CurrentSongIndex" RelativeSource="{RelativeSource AncestorType=UserControl}" />
+                        </MultiBinding>
+                    </Setter.Value>
+                </Setter>
+                <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                <Setter Property="Foreground" Value="#F2F8F7" />
+                <Setter Property="Cursor" Value="Hand" />
+                <Setter Property="Margin" Value="0,1" />
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="ListBoxItem">
+                            <Border x:Name="RowCard" CornerRadius="9" Padding="7,5" Background="Transparent"
+                                    BorderBrush="Transparent" BorderThickness="1">
+                                <ContentPresenter VerticalAlignment="Center" />
+                            </Border>
+                            <ControlTemplate.Triggers>
+                                <Trigger Property="IsMouseOver" Value="True">
+                                    <Setter TargetName="RowCard" Property="Background" Value="#153238" />
+                                </Trigger>
+                                <Trigger Property="IsSelected" Value="True">
+                                    <Setter TargetName="RowCard" Property="Background" Value="#1B464E" />
+                                </Trigger>
+                                <DataTrigger Binding="{Binding Tag, RelativeSource={RelativeSource Self}}" Value="True">
+                                    <Setter TargetName="RowCard" Property="Background" Value="{StaticResource ActiveRowGradient}" />
+                                    <Setter TargetName="RowCard" Property="BorderBrush" Value="#5925E8A4" />
+                                    <Setter Property="AutomationProperties.ItemStatus" Value="Pista actual" />
+                                </DataTrigger>
+                            </ControlTemplate.Triggers>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
         </ResourceDictionary>
     </UserControl.Resources>
-    <Grid Background="{DynamicResource LibraryAmbient}">
-        <Border Background="#54041117" IsHitTestVisible="False" />
-        <Grid x:Name="Layout" Margin="24,18,24,10">
-            <Grid.RowDefinitions>
-                <RowDefinition Height="Auto" />
-                <RowDefinition Height="*" />
-            </Grid.RowDefinitions>
-            <DockPanel x:Name="Header" Margin="0,0,0,16">
-                <Button DockPanel.Dock="Right" Content="Importar carpeta" Click="ImportFolder"
-                        IsEnabled="{Binding IsReady}">
-                    <Button.Style>
-                        <Style TargetType="Button" BasedOn="{StaticResource LibraryButton}">
-                            <Style.Triggers>
-                                <DataTrigger Binding="{Binding QueueRows.Count}" Value="0"><Setter Property="Visibility" Value="Collapsed" /></DataTrigger>
-                            </Style.Triggers>
-                        </Style>
-                    </Button.Style>
-                </Button>
-                <Border Width="3" CornerRadius="2" Background="{StaticResource Mint}" Margin="0,3,13,3" />
-                <TextBlock x:Name="Heading" Text="Reproducción activa" FontSize="26" FontWeight="Bold" />
-            </DockPanel>
-            <Grid Grid.Row="1">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition x:Name="Gutter" Width="24" />
-                    <ColumnDefinition x:Name="QueueColumn" Width="*" />
-                </Grid.ColumnDefinitions>
-                <ScrollViewer x:Name="HeroScroll" VerticalScrollBarVisibility="Auto"
+
+    <Border CornerRadius="16" BorderThickness="1" BorderBrush="#292DE2A8" ClipToBounds="True">
+        <Border.Background>
+            <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                <GradientStop Color="#EB091920" Offset="0" />
+                <GradientStop Color="#E8061116" Offset="0.55" />
+                <GradientStop Color="#F0071419" Offset="1" />
+            </LinearGradientBrush>
+        </Border.Background>
+
+        <Grid>
+            <!-- Subtle emerald aurora glow matching MAUI PlaybackPage -->
+            <Border IsHitTestVisible="False" VerticalAlignment="Top" Height="220">
+                <Border.Background>
+                    <RadialGradientBrush Center="0.78,0.12" GradientOrigin="0.78,0.12" RadiusX="0.85" RadiusY="0.85">
+                        <GradientStop Color="#2A25E8A4" Offset="0" />
+                        <GradientStop Color="#12145E54" Offset="0.52" />
+                        <GradientStop Color="#00050D10" Offset="1" />
+                    </RadialGradientBrush>
+                </Border.Background>
+            </Border>
+
+            <!-- MODE A: Main Spotify + Tonic Active Playback Sidebar -->
+            <Grid x:Name="OverviewMode" Margin="14,12,14,12">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+
+                <!-- Sidebar Top Bar -->
+                <DockPanel Margin="0,0,0,10">
+                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                        <Button Click="OpenLyrics" Padding="9,0" Height="26" Margin="0,0,6,0"
+                                Background="#0D3B38" BorderBrush="#5925E8A4" Style="{StaticResource LibraryButton}"
+                                ToolTip="Abrir vista completa de Letras">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="Letras" FontSize="11" FontWeight="Bold" Foreground="#25E8A4" />
+                                <Border Background="#2625E8A4" CornerRadius="4" Padding="4,1" Margin="5,0,0,0" VerticalAlignment="Center">
+                                    <TextBlock x:Name="TopLyricsBadge" Text="VIVO" FontSize="8.5" FontWeight="Bold" Foreground="#25E8A4" />
+                                </Border>
+                            </StackPanel>
+                        </Button>
+                        <Button x:Name="ClosePaneButton" Style="{StaticResource SidebarIconBtn}" Width="26" Height="26"
+                                Click="RequestClose" ToolTip="Ocultar panel de Reproducción activa"
+                                AutomationProperties.Name="Ocultar Reproducción activa">
+                            <TextBlock Text="&#xE89F;" FontFamily="Segoe MDL2 Assets" FontSize="11" />
+                        </Button>
+                    </StackPanel>
+
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <Ellipse Width="7" Height="7" Fill="#25E8A4" Margin="0,0,7,0" VerticalAlignment="Center">
+                            <Ellipse.Style>
+                                <Style TargetType="Ellipse">
+                                    <Setter Property="Opacity" Value="0.45" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsPlaying}" Value="True">
+                                            <Setter Property="Opacity" Value="1" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Ellipse.Style>
+                        </Ellipse>
+                        <TextBlock FontSize="11" FontWeight="Bold" Foreground="#D8EAE8">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock">
+                                    <Setter Property="Text" Value="REPRODUCCIÓN ACTIVA" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding CoverSong}" Value="{x:Null}">
+                                            <Setter Property="Text" Value="EN ESPERA" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+                    </StackPanel>
+                </DockPanel>
+
+                <!-- Scrollable Now Playing Cards -->
+                <ScrollViewer x:Name="OverviewScroll" Grid.Row="1" VerticalScrollBarVisibility="Auto"
                               HorizontalScrollBarVisibility="Disabled" Focusable="False">
-                    <StackPanel>
-                        <DockPanel>
-                            <Border x:Name="CoverFrame" DockPanel.Dock="Left" Width="240" Height="240"
-                                    CornerRadius="21" BorderBrush="#577D80" BorderThickness="1"
-                                    HorizontalAlignment="Left" VerticalAlignment="Center">
-                                <Border.Background>
-                                    <ImageBrush ImageSource="{Binding CoverImage, TargetNullValue={StaticResource LibraryArtwork}}"
-                                                Stretch="UniformToFill" RenderOptions.BitmapScalingMode="HighQuality" />
-                                </Border.Background>
-                            </Border>
-                            <StackPanel x:Name="Details" VerticalAlignment="Center">
-                                <TextBlock Text="{Binding CoverLabel}" Foreground="{StaticResource Mint}" FontSize="12" />
+                    <StackPanel Margin="0,0,2,4">
+
+                        <!-- Protagonist Album Artwork -->
+                        <Border x:Name="CoverFrame" Width="256" Height="256" HorizontalAlignment="Center"
+                                CornerRadius="16" BorderBrush="#4D25E8A4" BorderThickness="1" Background="#081A1F">
+                            <Border.Clip>
+                                <RectangleGeometry x:Name="CoverClip" RadiusX="15" RadiusY="15" Rect="0,0,256,256" />
+                            </Border.Clip>
+                            <Grid>
+                                <Image Source="{Binding CoverImage, TargetNullValue={StaticResource LibraryArtwork}}"
+                                       Stretch="UniformToFill" RenderOptions.BitmapScalingMode="HighQuality" />
+                            </Grid>
+                        </Border>
+
+                        <!-- Title + Credits + Actions -->
+                        <Grid Margin="2,12,2,0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+
+                            <StackPanel VerticalAlignment="Center" Margin="0,0,8,0">
                                 <TextBlock x:Name="TrackTitle" Text="{Binding CoverSong.DisplayName, FallbackValue=Sin pista activa}"
-                                           FontSize="34" FontWeight="Bold" TextWrapping="Wrap" LineStackingStrategy="BlockLineHeight"
-                                           ToolTip="{Binding CoverSong.DisplayName}" />
-                                <TextBlock x:Name="Artist" Text="{Binding CoverSong.Metadata.Artist, TargetNullValue='', FallbackValue=''}"
-                                           ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}" FontSize="19"
-                                           Foreground="{StaticResource Muted}" FontWeight="SemiBold" Style="{StaticResource OptionalMetadata}" />
-                                <TextBlock Text="{Binding CoverSong.Metadata.Album, TargetNullValue='', FallbackValue=''}"
-                                           ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}" Style="{StaticResource OptionalMetadata}" />      
-                                <WrapPanel Margin="0,4,0,0">
-                                    <TextBlock Text="{Binding CoverSong.FileFormat, FallbackValue=''}" Margin="0,0,8,0"
-                                               Foreground="{StaticResource Mint}" FontSize="12" FontWeight="SemiBold" Style="{StaticResource OptionalMetadata}" />
-                                    <TextBlock Text="{Binding CoverAudioDetails}" Foreground="{StaticResource Muted}" FontSize="12" Style="{StaticResource OptionalMetadata}" />
-                                     </WrapPanel>
-                                <WrapPanel x:Name="Actions" Margin="0,14,0,0">
-                                    <Button x:Name="PrimaryAction" Content="{Binding TransportLabel}" Click="TogglePlayback" IsEnabled="{Binding CanTogglePlayback}" MinHeight="40"
-                                            Background="{StaticResource Mint}" Foreground="#092A26" FontWeight="Bold" Margin="0,0,6,4" />
-                                    <ToggleButton x:Name="FavoriteAction" IsChecked="{Binding CoverRow.IsFavorite, Mode=TwoWay, FallbackValue=False}"
-                                    AutomationProperties.Name="Favorita" Margin="0,0,6,4">
-                                        <ToggleButton.Style>
-                                            <Style TargetType="ToggleButton" BasedOn="{StaticResource FavoriteToggle}">
+                                           FontSize="20" FontWeight="Bold" TextWrapping="Wrap" MaxHeight="54"
+                                           TextTrimming="CharacterEllipsis" ToolTip="{Binding CoverSong.DisplayName}" />
+                                <TextBlock Text="{Binding CoverDescription, TargetNullValue='Elige una canción en tu biblioteca', FallbackValue='Elige una canción en tu biblioteca'}"
+                                           FontSize="13" Foreground="#9DB8B5" Margin="0,2,0,0"
+                                           TextTrimming="CharacterEllipsis" ToolTip="{Binding CoverDescription}" />
+                            </StackPanel>
+
+                            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Top">
+                                <ToggleButton x:Name="FavoriteAction"
+                                              IsChecked="{Binding CoverRow.IsFavorite, Mode=TwoWay, FallbackValue=False}"
+                                              AutomationProperties.Name="Favorita" Margin="0,0,5,0">
+                                    <ToggleButton.Style>
+                                        <Style TargetType="ToggleButton" BasedOn="{StaticResource FavoriteToggle}">
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding CoverRow}" Value="{x:Null}">
+                                                    <Setter Property="IsEnabled" Value="False" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </ToggleButton.Style>
+                                </ToggleButton>
+                                <Button x:Name="AddPlaylistBtn" Style="{StaticResource SidebarIconBtn}"
+                                        Click="AddCurrentToPlaylist" ToolTip="Añadir a una playlist"
+                                        AutomationProperties.Name="Añadir a una playlist" Margin="0,0,5,0">
+                                    <Button.Resources>
+                                        <Style TargetType="TextBlock"><Setter Property="VerticalAlignment" Value="Center" /></Style>
+                                    </Button.Resources>
+                                    <TextBlock Text="&#xE710;" FontFamily="Segoe MDL2 Assets" FontSize="13" />
+                                </Button>
+                                <Button x:Name="MoreActions" Style="{StaticResource SidebarIconBtn}"
+                                        Click="OpenMoreOptions" ToolTip="Más opciones"
+                                        AutomationProperties.Name="Más opciones">
+                                    <Button.ContextMenu>
+                                        <ContextMenu x:Name="TrackOptionsMenu" Opened="PopulateMoreOptionsMenu">
+                                            <MenuItem Header="Información de la pista" Click="ShowTrackInfo">
+                                                <MenuItem.Icon><TextBlock Text="&#xE946;" FontFamily="Segoe MDL2 Assets" /></MenuItem.Icon>
+                                            </MenuItem>
+                                            <MenuItem x:Name="PlaylistSubmenu" Header="Añadir a una playlist">
+                                                <MenuItem.Icon><TextBlock Text="&#xE8D6;" FontFamily="Segoe MDL2 Assets" /></MenuItem.Icon>
+                                            </MenuItem>
+                                            <Separator />
+                                            <MenuItem Header="Añadir archivo .lrc…" Click="ImportLrcForCurrent">
+                                                <MenuItem.Icon><TextBlock Text="&#xE8A4;" FontFamily="Segoe MDL2 Assets" /></MenuItem.Icon>
+                                            </MenuItem>
+                                            <MenuItem Header="Abrir vista de Letras" Click="OpenLyrics">
+                                                <MenuItem.Icon><TextBlock Text="&#xE740;" FontFamily="Segoe MDL2 Assets" /></MenuItem.Icon>
+                                            </MenuItem>
+                                            <Separator />
+                                            <MenuItem Header="Abrir ubicación del archivo" Click="OpenFileLocation">
+                                                <MenuItem.Icon><TextBlock Text="&#xE838;" FontFamily="Segoe MDL2 Assets" /></MenuItem.Icon>
+                                            </MenuItem>
+                                            <MenuItem Header="Copiar ruta del archivo" Click="CopyFilePath">
+                                                <MenuItem.Icon><TextBlock Text="&#xE8C8;" FontFamily="Segoe MDL2 Assets" /></MenuItem.Icon>
+                                            </MenuItem>
+                                        </ContextMenu>
+                                    </Button.ContextMenu>
+                                    <TextBlock Text="&#xE712;" FontFamily="Segoe MDL2 Assets" FontSize="13" />
+                                </Button>
+                            </StackPanel>
+                        </Grid>
+
+                        <!-- MAUI LOSSLESS / Technical Quality Badge Row -->
+                        <WrapPanel Margin="2,8,2,0">
+                            <WrapPanel.Style>
+                                <Style TargetType="WrapPanel">
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding CoverSong}" Value="{x:Null}">
+                                            <Setter Property="Visibility" Value="Collapsed" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </WrapPanel.Style>
+                            <Border CornerRadius="5" Padding="6,2" BorderThickness="1" BorderBrush="#7025E8A4"
+                                    Background="#1F25E8A4" Margin="0,0,8,0" VerticalAlignment="Center">
+                                <TextBlock Text="{Binding CoverQualityBadge}" FontSize="9.5" FontWeight="Bold" Foreground="#25E8A4" />
+                            </Border>
+                            <TextBlock Text="{Binding CoverAudioDetails}" FontSize="11.5" Foreground="#8BA8A5" VerticalAlignment="Center" />
+                        </WrapPanel>
+
+                        <!-- MAUI Live Spectrum + Interactive Waveform Card -->
+                        <Border Margin="0,12,0,0" CornerRadius="14" Padding="12,9" BorderThickness="1" BorderBrush="#262DE2A8"
+                                Background="#B30A1C22">
+                            <Border.Style>
+                                <Style TargetType="Border">
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding CurrentSong}" Value="{x:Null}">
+                                            <Setter Property="Visibility" Value="Collapsed" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Border.Style>
+                            <StackPanel>
+                                <DockPanel Margin="0,0,0,6">
+                                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                                        <TextBlock Text="{Binding ElapsedTimeText}" Foreground="#25E8A4" FontSize="11" FontWeight="SemiBold" />
+                                        <TextBlock Text=" / " Foreground="#678287" FontSize="11" />
+                                        <TextBlock Text="{Binding DurationText}" Foreground="#8BA8A5" FontSize="11" />
+                                    </StackPanel>
+                                    <TextBlock Text="Espectro y onda" FontSize="11" FontWeight="SemiBold" Foreground="#8BA8A5" />
+                                </DockPanel>
+                                <views:AudioSpectrumBar IsPlaying="{Binding IsPlaying}" Height="24" Margin="0,0,0,5" />
+                                <views:TrackWaveform x:Name="Waveform" Height="28"
+                                                     TrackPath="{Binding CurrentSong.FilePath}"
+                                                     Progress="{Binding ProgressFraction}"
+                                                     SeekRequested="SeekFromWaveform"
+                                                     ToolTip="Haz clic para saltar a esta posición"
+                                                     AutomationProperties.Name="Forma de onda interactiva" />
+                            </StackPanel>
+                        </Border>
+
+                        <!-- Spotify / MAUI Live Lyrics Preview Card -->
+                        <Border x:Name="MiniLyricsCard" Margin="0,12,0,0" CornerRadius="16" BorderThickness="1"
+                                BorderBrush="#4525E8A4" Padding="14,12" Cursor="Hand"
+                                MouseLeftButtonUp="OpenLyricsFromCard" ToolTip="Haz clic para abrir Letras en pantalla completa">
+                            <Border.Background>
+                                <LinearGradientBrush StartPoint="0,0" EndPoint="0.4,1">
+                                    <GradientStop Color="#E00F3634" Offset="0" />
+                                    <GradientStop Color="#D90A2226" Offset="0.55" />
+                                    <GradientStop Color="#D607171C" Offset="1" />
+                                </LinearGradientBrush>
+                            </Border.Background>
+                            <Border.Style>
+                                <Style TargetType="Border">
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding CurrentSong}" Value="{x:Null}">
+                                            <Setter Property="Visibility" Value="Collapsed" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Border.Style>
+
+                            <StackPanel>
+                                <DockPanel Margin="0,0,0,8">
+                                    <Border DockPanel.Dock="Right" Background="#2025E8A4" BorderBrush="#4D25E8A4"
+                                            BorderThickness="1" CornerRadius="10" Padding="8,2.5">
+                                        <TextBlock Text="Abrir ↗" FontSize="10.5" FontWeight="Bold" Foreground="#25E8A4" />
+                                    </Border>
+                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                        <Border Width="3" Height="14" CornerRadius="1.5" Background="#25E8A4" Margin="0,0,7,0" />
+                                        <TextBlock Text="Letras" FontSize="14" FontWeight="Bold" Foreground="#F2F8F7" />
+                                        <Border Background="#2425E8A4" CornerRadius="4" Padding="5,1.5" Margin="7,0,0,0" VerticalAlignment="Center">
+                                            <TextBlock x:Name="MiniLyricsBadge" Text="SÍNCRONAS" FontSize="8.5" FontWeight="Bold" Foreground="#25E8A4" />
+                                        </Border>
+                                    </StackPanel>
+                                </DockPanel>
+
+                                <StackPanel x:Name="MiniLyricsLines" Visibility="Collapsed">
+                                    <TextBlock x:Name="MiniLyricPrev" FontSize="12.5" FontWeight="SemiBold"
+                                               Foreground="#66B8CECB" TextWrapping="Wrap" Margin="0,0,0,4" Visibility="Collapsed" />
+                                    <Grid x:Name="MiniLyricActiveRow" Margin="0,2,0,4">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="3" />
+                                            <ColumnDefinition Width="*" />
+                                        </Grid.ColumnDefinitions>
+                                        <Border Background="#25E8A4" CornerRadius="1.5" Margin="0,2" />
+                                        <TextBlock x:Name="MiniLyricActive" Grid.Column="1" Margin="8,0,0,0"
+                                                   FontSize="15.5" FontWeight="Bold" Foreground="#F2F8F7" TextWrapping="Wrap" />
+                                    </Grid>
+                                    <TextBlock x:Name="MiniLyricNext1" FontSize="13" FontWeight="SemiBold"
+                                               Foreground="#A6CFE2DF" TextWrapping="Wrap" Margin="0,0,0,3" Visibility="Collapsed" />
+                                    <TextBlock x:Name="MiniLyricNext2" FontSize="12" Foreground="#668BA8A5"
+                                               TextWrapping="Wrap" Visibility="Collapsed" />
+                                </StackPanel>
+
+                                <TextBlock x:Name="MiniLyricsStatus" Text="Buscando letra…" FontSize="12.5"
+                                           Foreground="#8BA8A5" TextWrapping="Wrap" Margin="0,2,0,2" />
+                            </StackPanel>
+                        </Border>
+
+                        <!-- Spotify / MAUI "A continuación" Queue Card -->
+                        <Border x:Name="UpNextCard" Margin="0,12,0,0" CornerRadius="16" BorderThickness="1"
+                                BorderBrush="#292DE2A8" Background="#B80A1A20" Padding="12,11">
+                            <Border.Style>
+                                <Style TargetType="Border">
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding QueueRows.Count}" Value="0">
+                                            <Setter Property="Visibility" Value="Collapsed" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Border.Style>
+                            <StackPanel>
+                                <DockPanel Margin="2,0,2,8">
+                                    <TextBlock DockPanel.Dock="Right" Text="{Binding QueueRows.Count, StringFormat='{}{0} en cola'}"
+                                               FontSize="11" Foreground="#8BA8A5" VerticalAlignment="Center" />
+                                    <StackPanel Orientation="Horizontal">
+                                        <Border Width="3" Height="14" CornerRadius="1.5" Background="#25E8A4" Margin="0,0,7,0" />
+                                        <TextBlock Text="A continuación" FontSize="14" FontWeight="Bold" Foreground="#F2F8F7" />
+                                    </StackPanel>
+                                </DockPanel>
+
+                                <ItemsControl x:Name="UpNextItems" ItemsSource="{Binding UpcomingQueueRows}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Button Click="PlayUpcomingRow" Cursor="Hand" Padding="5,4" Margin="0,1"
+                                                    ToolTip="{Binding Song.DisplayName}">
+                                                <Button.Template>
+                                                    <ControlTemplate TargetType="Button">
+                                                        <Border x:Name="RowBg" Background="Transparent" CornerRadius="8" Padding="{TemplateBinding Padding}">
+                                                            <ContentPresenter />
+                                                        </Border>
+                                                        <ControlTemplate.Triggers>
+                                                            <Trigger Property="IsMouseOver" Value="True">
+                                                                <Setter TargetName="RowBg" Property="Background" Value="#18383E" />
+                                                            </Trigger>
+                                                        </ControlTemplate.Triggers>
+                                                    </ControlTemplate>
+                                                </Button.Template>
+                                                <Grid>
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="34" />
+                                                        <ColumnDefinition Width="*" />
+                                                        <ColumnDefinition Width="Auto" />
+                                                    </Grid.ColumnDefinitions>
+                                                    <Border Width="34" Height="34" CornerRadius="6" Background="#0E2933" ClipToBounds="True">
+                                                        <Grid>
+                                                            <TextBlock Text="&#xE8D6;" FontFamily="Segoe MDL2 Assets" FontSize="12"
+                                                                       Foreground="#4B7472" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                                            <Image Stretch="UniformToFill" Loaded="LoadRowArt" Unloaded="UnloadRowArt" DataContextChanged="ChangeRowArt" />
+                                                        </Grid>
+                                                    </Border>
+                                                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="9,0,6,0">
+                                                        <TextBlock Text="{Binding Song.DisplayName}" FontSize="12.5" FontWeight="SemiBold"
+                                                                   Foreground="#F2F8F7" TextTrimming="CharacterEllipsis" />
+                                                        <TextBlock Text="{Binding Song.Metadata.Artist, TargetNullValue='Artista desconocido', FallbackValue='Artista desconocido'}"
+                                                                   FontSize="11" Foreground="#8BA8A5" TextTrimming="CharacterEllipsis" />
+                                                    </StackPanel>
+                                                    <TextBlock Grid.Column="2" Text="{Binding DurationText}" FontSize="11"
+                                                               Foreground="#8BA8A5" VerticalAlignment="Center" />
+                                                </Grid>
+                                            </Button>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+
+                                <Border Height="1" Background="#1F2DE2A8" Margin="0,8,0,6" />
+                                <DockPanel>
+                                    <Button DockPanel.Dock="Right" Click="SaveQueueAsPlaylist" Padding="8,4"
+                                            Background="Transparent" BorderThickness="0" Foreground="#25E8A4"
+                                            FontWeight="Bold" FontSize="11.5" ToolTip="Guardar cola actual como playlist">
+                                        <TextBlock Text="+ Guardar playlist" Foreground="#25E8A4" FontWeight="Bold" />
+                                    </Button>
+                                    <Button Click="ToggleFullQueue" HorizontalAlignment="Left" Padding="6,4"
+                                            Background="Transparent" BorderThickness="0" FontSize="11.5">
+                                        <TextBlock Text="Ver cola completa ›" Foreground="#9EC0BD" FontWeight="SemiBold" />
+                                    </Button>
+                                </DockPanel>
+                            </StackPanel>
+                        </Border>
+
+                        <!-- Empty Queue Prompt -->
+                        <Border Margin="0,12,0,0">
+                            <Border.Style>
+                                <Style TargetType="Border" BasedOn="{StaticResource StatusCard}">
+                                    <Setter Property="Visibility" Value="Collapsed" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding QueueRows.Count}" Value="0">
+                                            <Setter Property="Visibility" Value="Visible" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Border.Style>
+                            <StackPanel>
+                                <TextBlock Text="Sin canciones en cola" FontWeight="SemiBold" FontSize="14" />
+                                <TextBlock Text="Importa tu carpeta de música para ver aquí la pista activa, su letra en vivo y las siguientes canciones."
+                                           Foreground="#8BA8A5" FontSize="12" TextWrapping="Wrap" Margin="0,4,0,8" />
+                                <Button Content="Importar carpeta" Click="ImportFolder" IsEnabled="{Binding IsReady}"
+                                        Style="{StaticResource StatusAction}" />
+                            </StackPanel>
+                        </Border>
+
+                    </StackPanel>
+                </ScrollViewer>
+            </Grid>
+
+            <!-- MODE B: Full Virtualized Queue View (MAUI QueuePanel parity) -->
+            <Grid x:Name="FullQueueMode" Margin="14,12,14,12" Visibility="Collapsed">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+
+                <DockPanel Margin="0,0,0,10">
+                    <Button DockPanel.Dock="Left" Click="ToggleFullQueue" Style="{StaticResource LibraryButton}"
+                            Background="#0D3B38" BorderBrush="#5925E8A4" Height="30" Padding="10,0" Margin="0,0,8,0">
+                        <TextBlock Text="‹ Volver" Foreground="#25E8A4" FontWeight="Bold" FontSize="12" />
+                    </Button>
+                    <Button DockPanel.Dock="Right" Click="SaveQueueAsPlaylist" Style="{StaticResource LibraryButton}"
+                            Height="30" Padding="9,0" ToolTip="Guardar cola como playlist">
+                        <TextBlock Text="+ Playlist" FontSize="11.5" Foreground="#25E8A4" FontWeight="SemiBold" />
+                    </Button>
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock Text="Cola de reproducción" FontSize="14.5" FontWeight="Bold" TextTrimming="CharacterEllipsis" />
+                        <TextBlock Text="{Binding QueueRows.Count, StringFormat='{}{0} pistas en orden'}" FontSize="11" Foreground="#8BA8A5" />
+                    </StackPanel>
+                </DockPanel>
+
+                <ListBox x:Name="QueueList" Grid.Row="1" ItemsSource="{Binding QueueRows}"
+                         SelectedItem="{Binding SelectedQueueRow, Mode=TwoWay}"
+                         Background="Transparent" BorderThickness="0" Padding="0"
+                         ItemContainerStyle="{StaticResource QueueCompactRow}"
+                         VirtualizingPanel.IsVirtualizing="True"
+                         VirtualizingPanel.VirtualizationMode="Recycling"
+                         VirtualizingPanel.ScrollUnit="Pixel"
+                         VirtualizingPanel.CacheLength="1,1"
+                         VirtualizingPanel.CacheLengthUnit="Page"
+                         ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                         MouseDoubleClick="ActivateRow" PreviewKeyDown="ActivateRowFromKeyboard"
+                         AutomationProperties.Name="Cola de reproducción completa">
+                    <ListBox.ItemTemplate>
+                        <DataTemplate>
+                            <Grid ToolTip="{Binding Song.DisplayName}">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="22" />
+                                    <ColumnDefinition Width="36" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <Grid VerticalAlignment="Center">
+                                    <TextBlock Text="{Binding Number}" FontSize="11" Foreground="#6D8D8A" HorizontalAlignment="Center">
+                                        <TextBlock.Style>
+                                            <Style TargetType="TextBlock">
                                                 <Style.Triggers>
-                                                    <DataTrigger Binding="{Binding CoverRow}" Value="{x:Null}">
-                                                        <Setter Property="IsEnabled" Value="False" />
+                                                    <DataTrigger Binding="{Binding Tag, RelativeSource={RelativeSource AncestorType=ListBoxItem}}" Value="True">
+                                                        <Setter Property="Visibility" Value="Collapsed" />
                                                     </DataTrigger>
                                                 </Style.Triggers>
                                             </Style>
-                                        </ToggleButton.Style>
-                                    </ToggleButton>
-                                    <Button x:Name="MoreActions" Style="{StaticResource LibraryButton}" Width="40" MinHeight="40" Padding="0"
-                                            Click="OpenMoreOptions" AutomationProperties.Name="Más opciones"
-                                            ToolTip="Más opciones" Margin="0,0,6,4">
-                                        <Button.ContextMenu>
-                                            <ContextMenu>
-                                                <MenuItem Header="Abrir ubicación del archivo" Click="OpenFileLocation" />
-                                                <MenuItem Header="Copiar ruta del archivo" Click="CopyFilePath" />
-                                                <Separator />
-                                                <MenuItem Header="Abrir letras (.lrc)" Click="OpenLyrics" />
-                                            </ContextMenu>
-                                        </Button.ContextMenu>
-                                        <TextBlock Text="&#xE712;" Style="{StaticResource Glyph}" />
-                                    </Button>
-                                    <Button Click="OpenLyrics" MinHeight="40" AutomationProperties.Name="Abrir Letras"
-                                            Background="{StaticResource RaisedBrush}" BorderBrush="#385E66" Margin="0,0,0,4">
-                                        <StackPanel Orientation="Horizontal">
-                                            <TextBlock Text="&#xE8A4;" FontFamily="Segoe MDL2 Assets" Margin="0,0,7,0" />
-                                            <TextBlock Text="Letras" />
-                                        </StackPanel>
-                                    </Button>
-                                </WrapPanel>
-                            </StackPanel>
-                        </DockPanel>
-                        <Grid x:Name="WaveformPanel" Margin="0,18,0,0" Visibility="Collapsed">
-                            <Border CornerRadius="14" Padding="14,8" BorderThickness="1" BorderBrush="#294D55">
-                                <Border.Background>
-                                    <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
-                                        <GradientStop Color="#CC102D36" Offset="0" />
-                                        <GradientStop Color="#DC0A1D27" Offset="1" />
-                                    </LinearGradientBrush>
-                                </Border.Background>
-                                <Border.Style>
-                                    <Style TargetType="Border">
-                                        <Style.Triggers>
-                                            <DataTrigger Binding="{Binding CurrentSong}" Value="{x:Null}">
+                                        </TextBlock.Style>
+                                    </TextBlock>
+                                    <views:EqualizerBadge IsPlaying="{Binding DataContext.IsPlaying, RelativeSource={RelativeSource AncestorType=UserControl}}">
+                                        <views:EqualizerBadge.Style>
+                                            <Style TargetType="views:EqualizerBadge">
                                                 <Setter Property="Visibility" Value="Collapsed" />
-                                            </DataTrigger>
-                                        </Style.Triggers>
-                                    </Style>
-                                </Border.Style>
-                                <DockPanel>
-                                    <DockPanel DockPanel.Dock="Top" Margin="0,0,0,7">
-                                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
-                                            <TextBlock Text="{Binding ElapsedTimeText}" Foreground="{StaticResource Mint}" FontSize="12" />
-                                            <TextBlock Text=" / " Style="{StaticResource SmallLabel}" />
-                                            <TextBlock Text="{Binding DurationText}" Style="{StaticResource SmallLabel}" />
-                                        </StackPanel>
-                                        <TextBlock Text="Forma de onda" Style="{StaticResource SmallLabel}" FontWeight="SemiBold" />
-                                    </DockPanel>
-                                    <views:TrackWaveform x:Name="Waveform" TrackPath="{Binding CurrentSong.FilePath}"
-                                                         Progress="{Binding ProgressFraction}" Focusable="False"
-                                                         AutomationProperties.Name="Forma de onda de la pista" />
-                                </DockPanel>
-                            </Border>
-                        </Grid>
-                    </StackPanel>
-                </ScrollViewer>
-                <Border x:Name="QueuePanel" Grid.Column="2" Style="{StaticResource Panel}" Padding="10">
-                    <Grid>
-                        <Grid.RowDefinitions>
-                            <RowDefinition Height="Auto" />
-                            <RowDefinition Height="*" />
-                            <RowDefinition Height="Auto" />
-                        </Grid.RowDefinitions>
-                        <DockPanel Margin="2,2,2,9">
-                            <TextBlock DockPanel.Dock="Right" Text="{Binding QueueRows.Count}" Style="{StaticResource SmallLabel}"
-                                       AutomationProperties.Name="Número de pistas" Margin="8,0,4,0" />
-                            <TextBlock Text="Cola de reproducción" FontSize="16" FontWeight="SemiBold" />
-                        </DockPanel>
-                        <ListBox x:Name="QueueList" Grid.Row="1" ItemsSource="{Binding QueueRows}"
-                                 SelectedItem="{Binding SelectedQueueRow, Mode=TwoWay}" Background="Transparent"
-                                 BorderThickness="0" Padding="0" ItemContainerStyle="{StaticResource QueueRow}"
-                                 VirtualizingPanel.VirtualizationMode="Recycling" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
-                                 AutomationProperties.Name="Cola de reproducción" MouseDoubleClick="ActivateRow"
-                                 PreviewKeyDown="ActivateRowFromKeyboard">
-                            <ListBox.ItemTemplate>
-                                <DataTemplate>
-                                    <DockPanel ToolTip="{Binding Song.DisplayName}">
-                                        <TextBlock DockPanel.Dock="Right" Text="{Binding DurationText}" Style="{StaticResource SmallLabel}" Margin="6,0,0,0" />
-                                        <Border DockPanel.Dock="Left" Width="34" Height="34" CornerRadius="5" ClipToBounds="True" Margin="0,0,8,0">
-                                            <Image Stretch="UniformToFill" Loaded="LoadRowArt" Unloaded="UnloadRowArt" DataContextChanged="ChangeRowArt" />
-                                        </Border>
-                                        <StackPanel VerticalAlignment="Center">
-                                            <TextBlock Text="{Binding Song.DisplayName}" FontWeight="SemiBold" />
-                                            <TextBlock Text="{Binding Song.Metadata.Artist, TargetNullValue='', FallbackValue=''}" Style="{StaticResource SmallLabel}" />
-                                        </StackPanel>
-                                    </DockPanel>
-                                </DataTemplate>
-                            </ListBox.ItemTemplate>
-                        </ListBox>
-                        <StackPanel Grid.Row="1" VerticalAlignment="Center" Margin="8">
-                            <StackPanel.Style>
-                                <Style TargetType="StackPanel">
-                                    <Setter Property="Visibility" Value="Collapsed" />
-                                    <Style.Triggers>
-                                        <DataTrigger Binding="{Binding QueueRows.Count}" Value="0"><Setter Property="Visibility" Value="Visible" /></DataTrigger>
-                                    </Style.Triggers>
-                                </Style>
-                            </StackPanel.Style>
-                            <TextBlock Text="La cola está vacía" FontWeight="SemiBold" TextWrapping="Wrap" />
-                            <Button Content="Importar carpeta" Click="ImportFolder" IsEnabled="{Binding IsReady}"
-                                    Margin="0,8,0,0" HorizontalAlignment="Left" />
-                        </StackPanel>
-                        <Button Grid.Row="2" Click="PlaySelection" IsEnabled="{Binding CanPlayQueueSelected}"
-                                Content="Reproducir selección" HorizontalAlignment="Left" Margin="2,5,0,0">
-                            <Button.Style>
-                                <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
-                                    <Style.Triggers>
-                                        <DataTrigger Binding="{Binding QueueRows.Count}" Value="0"><Setter Property="Visibility" Value="Collapsed" /></DataTrigger>
-                                    </Style.Triggers>
-                                </Style>
-                            </Button.Style>
-                        </Button>
-                    </Grid>
-                </Border>
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding Tag, RelativeSource={RelativeSource AncestorType=ListBoxItem}}" Value="True">
+                                                        <Setter Property="Visibility" Value="Visible" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </views:EqualizerBadge.Style>
+                                    </views:EqualizerBadge>
+                                </Grid>
+                                <Border Grid.Column="1" Width="34" Height="34" CornerRadius="6" Background="#0E2933" ClipToBounds="True">
+                                    <Grid>
+                                        <TextBlock Text="&#xE8D6;" FontFamily="Segoe MDL2 Assets" FontSize="12"
+                                                   Foreground="#4B7472" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                        <Image Stretch="UniformToFill" Loaded="LoadRowArt" Unloaded="UnloadRowArt" DataContextChanged="ChangeRowArt" />
+                                    </Grid>
+                                </Border>
+                                <StackPanel Grid.Column="2" VerticalAlignment="Center" Margin="8,0,6,0">
+                                    <TextBlock Text="{Binding Song.DisplayName}" FontSize="12.5" FontWeight="SemiBold" TextTrimming="CharacterEllipsis">
+                                        <TextBlock.Style>
+                                            <Style TargetType="TextBlock">
+                                                <Setter Property="Foreground" Value="#F2F8F7" />
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding Tag, RelativeSource={RelativeSource AncestorType=ListBoxItem}}" Value="True">
+                                                        <Setter Property="Foreground" Value="#25E8A4" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </TextBlock.Style>
+                                    </TextBlock>
+                                    <TextBlock Text="{Binding Song.Metadata.Artist, TargetNullValue='Artista desconocido', FallbackValue='Artista desconocido'}"
+                                               FontSize="11" Foreground="#8BA8A5" TextTrimming="CharacterEllipsis" />
+                                </StackPanel>
+                                <TextBlock Grid.Column="3" Text="{Binding DurationText}" FontSize="11"
+                                           Foreground="#8BA8A5" VerticalAlignment="Center" />
+                            </Grid>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
             </Grid>
         </Grid>
-    </Grid>
+    </Border>
 </UserControl>

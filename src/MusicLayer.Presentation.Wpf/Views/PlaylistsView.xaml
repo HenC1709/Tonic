@@ -96,19 +96,31 @@
                             </Style.Triggers>
                         </Style>
                     </DockPanel.Style>
-                    <DockPanel DockPanel.Dock="Top" Margin="0,0,0,14">
-                        <Border DockPanel.Dock="Left" Width="3" Background="{StaticResource Mint}" CornerRadius="2" Margin="0,2,12,2" />
-                        <TextBlock Text="Tus playlists" FontSize="30" FontWeight="Bold" />
+                    <DockPanel DockPanel.Dock="Top" Margin="0,0,0,12">
+                        <Button x:Name="CreateButton" DockPanel.Dock="Right" Click="CreatePlaylist">
+                            <Button.Style>
+                                <Style TargetType="Button" BasedOn="{StaticResource CreatePlaylistAction}">
+                                    <Setter Property="Background" Value="#25E8A4" />
+                                    <Setter Property="Foreground" Value="#041813" />
+                                    <Setter Property="FontWeight" Value="Bold" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding Cards.Count}" Value="0"><Setter Property="Visibility" Value="Collapsed" /></DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Button.Style>
+                        </Button>
+                        <Border DockPanel.Dock="Left" Width="3.5" Background="{StaticResource Mint}" CornerRadius="2" Margin="0,2,12,2" />
+                        <StackPanel>
+                            <TextBlock Text="Tus playlists" FontSize="24" FontWeight="Bold" />
+                            <TextBlock Text="Colecciones personales y canciones favoritas sincronizadas." FontSize="12" Foreground="{StaticResource Muted}" />
+                        </StackPanel>
                     </DockPanel>
-                    <Button x:Name="CreateButton" DockPanel.Dock="Top" Click="CreatePlaylist" Margin="0,0,0,14">
-                        <Button.Style>
-                            <Style TargetType="Button" BasedOn="{StaticResource CreatePlaylistAction}">
-                                <Style.Triggers>
-                                    <DataTrigger Binding="{Binding Cards.Count}" Value="0"><Setter Property="Visibility" Value="Collapsed" /></DataTrigger>
-                                </Style.Triggers>
-                            </Style>
-                        </Button.Style>
-                    </Button>
+                    <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,12">
+                        <Button x:Name="FilterAllBtn" Content="Todas" Click="SelectPlaylistFilter" Tag="All"
+                                Style="{StaticResource LibraryButton}" Background="#25E8A4" Foreground="#041813" FontWeight="Bold" Margin="0,0,6,0" />
+                        <Button x:Name="FilterFavBtn" Content="♥  Mis favoritas" Click="OpenFavoritesInLibrary"
+                                Style="{StaticResource LibraryButton}" Margin="0,0,6,0" ToolTip="Ver tus canciones favoritas en Biblioteca" />
+                    </WrapPanel>
                     <Grid>
                         <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto" Focusable="False">
                             <ItemsControl ItemsSource="{Binding Cards}">

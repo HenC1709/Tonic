@@ -1,9 +1,11 @@
+using System.ComponentModel;
+using System.Diagnostics;
+using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
-using System.Windows.Media.Imaging;
 using MusicLayer.Presentation.Wpf.ViewModels;
 using MusicLayer.Shared.ViewModels;
 
@@ -15,6 +17,7 @@ public partial class LibraryView : UserControl
     private readonly List<string> history = ["Canciones"];
     private int historyIndex;
     private bool navigating;
+    private MainViewModel? attachedModel;
     private MainViewModel? Model => DataContext as MainViewModel;
 
     public static readonly DependencyProperty CanGoBackProperty =
@@ -28,11 +31,39 @@ public partial class LibraryView : UserControl
     public LibraryView()
     {
         InitializeComponent();
+        thumbnails.AttachScrollHost(SongList);
         CategoryTabs.SelectionChanged += CategoryChanged;
         SongList.SelectionChanged += (_, _) =>
         {
-            if (IsVisible && SongList.SelectedItem is SongRow row) SongList.ScrollIntoView(row);
+            if (IsVisible && !thumbnails.IsFastScrolling && SongList.SelectedItem is SongRow row)
+                SongList.ScrollIntoView(row);
         };
+    }
+
+    private void OnLoaded(object sender, RoutedEventArgs e) => AttachModel(Model);
+
+    private void OnDataContextChanged(object sender, DependencyPropertyChangedEventArgs e)
+    {
+        if (IsLoaded) AttachModel(e.NewValue as MainViewModel);
+    }
+
+    private void AttachModel(MainViewModel? model)
+    {
+        if (ReferenceEquals(attachedModel, model)) return;
+        if (attachedModel is not null) attachedModel.PropertyChanged -= OnModelPropertyChanged;
+        attachedModel = model;
+        if (attachedModel is not null)
+        {
+            attachedModel.PropertyChanged += OnModelPropertyChanged;
+            if (attachedModel.Songs.Count > 0)
+                CoverArtCache.PrewarmInBackground(attachedModel.Songs, attachedModel);
+        }
+    }
+
+    private void OnModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(MainViewModel.Songs) && attachedModel is { Songs.Count: > 0 } model)
+            CoverArtCache.PrewarmInBackground(model.Songs, model);
     }
 
     private void CategoryChanged(object sender, SelectionChangedEventArgs e)
@@ -63,6 +94,7 @@ public partial class LibraryView : UserControl
     }
 
     internal void FocusSearch() { SearchBox.Focus(); SearchBox.SelectAll(); }
+
     internal void FocusSongList()
     {
         SongList.Focus();
@@ -73,7 +105,37 @@ public partial class LibraryView : UserControl
         (SongList.ItemContainerGenerator.ContainerFromItem(item) as ListBoxItem)?.Focus();
     }
 
+    private void ClearSearchText(object sender, RoutedEventArgs e)
+    {
+        SearchBox.Text = "";
+        SearchBox.Focus();
+    }
+
+    private void SearchBoxKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Escape && !string.IsNullOrEmpty(SearchBox.Text))
+        {
+            SearchBox.Text = "";
+            e.Handled = true;
+        }
+    }
+
+    private void ResetFilters(object sender, RoutedEventArgs e)
+    {
+        if (Model is not { } model) return;
+        model.Library.SearchText = "";
+        model.Library.Group = null;
+        if (model.Library.Section != "Canciones")
+            model.Library.Section = "Canciones";
+    }
+
+    private void ClearGroupSelection(object sender, RoutedEventArgs e)
+    {
+        if (Model is { } model) model.Library.Group = null;
+    }
+
     private void ImportFolder(object sender, RoutedEventArgs e) => ImportRequested?.Invoke(this, e);
+
     private void OpenSortMenu(object sender, RoutedEventArgs e)
     {
         var menu = SortButton.ContextMenu;
@@ -81,9 +143,11 @@ public partial class LibraryView : UserControl
         menu.Placement = PlacementMode.Bottom;
         menu.IsOpen = true;
     }
+
     private void ChooseSort(object sender, RoutedEventArgs e)
     {
-        if (sender is MenuItem { Header: string sort } && Model is { } model) model.Library.SortOrder = sort;
+        if (sender is MenuItem { Header: string sort } && Model is { } model)
+            model.Library.SortOrder = sort;
     }
 
     private async Task PlayRowAsync(SongRow? row)
@@ -92,12 +156,20 @@ public partial class LibraryView : UserControl
         model.SelectedLibraryRow = row;
         await model.PlaySelectedAsync();
     }
+
     private async void PlayVisible(object sender, RoutedEventArgs e)
-        => await PlayRowAsync(Model?.Library.Rows.FirstOrDefault());
-    private async void PlayRandom(object sender, RoutedEventArgs e)
     {
-        if (Model?.Library.Rows is { Count: > 0 } rows) await PlayRowAsync(rows[Random.Shared.Next(rows.Count)]);
+        if (Model?.Library.Rows is not { Count: > 0 } rows) return;
+        int startIndex = Model.IsShuffleEnabled ? Random.Shared.Next(rows.Count) : 0;
+        await PlayRowAsync(rows[startIndex]);
     }
+
+    private async void PlayRowButton(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement { DataContext: SongRow row })
+            await PlayRowAsync(row);
+    }
+
     private async void ActivateRow(object sender, MouseButtonEventArgs e)
     {
         if (e.ChangedButton != MouseButton.Left || e.OriginalSource is not DependencyObject source) return;
@@ -106,6 +178,7 @@ public partial class LibraryView : UserControl
             if (node is ButtonBase) return;
         await PlayRowAsync(row);
     }
+
     private async void ActivateRowFromKeyboard(object sender, KeyEventArgs e)
     {
         if (e.Key != Key.Enter || e.OriginalSource is ButtonBase) return;
@@ -113,39 +186,136 @@ public partial class LibraryView : UserControl
         await PlayRowAsync(SongList.SelectedItem as SongRow);
     }
 
+    private void OpenRowOptions(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button { DataContext: SongRow row } btn)
+            ShowTrackContextMenu(row, btn);
+    }
+
+    private void OpenRowContextMenuOnRightClick(object sender, MouseButtonEventArgs e)
+    {
+        if (e.OriginalSource is not DependencyObject source) return;
+        if (ItemsControl.ContainerFromElement(SongList, source) is ListBoxItem { Content: SongRow row } item)
+        {
+            SongList.SelectedItem = row;
+            ShowTrackContextMenu(row, item);
+            e.Handled = true;
+        }
+    }
+
+    private void ShowTrackContextMenu(SongRow row, UIElement target)
+    {
+        var model = Model;
+        if (model is null) return;
+
+        var menu = new ContextMenu();
+
+        var playItem = new MenuItem { Header = "Reproducir ahora" };
+        playItem.Click += async (_, _) => await PlayRowAsync(row);
+        menu.Items.Add(playItem);
+
+        var favItem = new MenuItem
+        {
+            Header = row.IsFavorite ? "Quitar de favoritas" : "Añadir a favoritas"
+        };
+        favItem.Click += (_, _) => row.IsFavorite = !row.IsFavorite;
+        menu.Items.Add(favItem);
+
+        if (model.Playlists is { CanEdit: true } playlists)
+        {
+            var playlistMenu = new MenuItem { Header = "Añadir a una playlist" };
+            foreach (var card in playlists.Cards)
+            {
+                var sub = new MenuItem { Header = card.Name };
+                var id = card.Id;
+                sub.Click += async (_, _) => await playlists.AddToPlaylistAsync(id, row);
+                playlistMenu.Items.Add(sub);
+            }
+            if (playlists.Cards.Count > 0)
+                playlistMenu.Items.Add(new Separator());
+
+            var createSub = new MenuItem { Header = "+ Nueva playlist…" };
+            createSub.Click += async (_, _) =>
+            {
+                var name = TonicModal.PromptText(Window.GetWindow(this), "Nueva playlist",
+                    "Nombre de la playlist:", "Crear");
+                if (!string.IsNullOrWhiteSpace(name))
+                    await playlists.CreateQuickPlaylistAsync(name, [row.Song.FilePath]);
+            };
+            playlistMenu.Items.Add(createSub);
+            menu.Items.Add(playlistMenu);
+        }
+
+        menu.Items.Add(new Separator());
+
+        var lrcItem = new MenuItem { Header = "Asociar archivo .lrc…" };
+        lrcItem.Click += async (_, _) =>
+            await NowPlayingView.ImportLrcFileAsync(Window.GetWindow(this), row.Song.FilePath, model.Lyrics);
+        menu.Items.Add(lrcItem);
+
+        var infoItem = new MenuItem { Header = "Información de la pista" };
+        infoItem.Click += (_, _) => ShowRowInfo(row);
+        menu.Items.Add(infoItem);
+
+        var folderItem = new MenuItem { Header = "Abrir ubicación del archivo" };
+        folderItem.Click += (_, _) =>
+        {
+            if (File.Exists(row.Song.FilePath))
+                Process.Start("explorer.exe", $"/select,\"{row.Song.FilePath}\"");
+        };
+        menu.Items.Add(folderItem);
+
+        menu.PlacementTarget = target;
+        menu.IsOpen = true;
+    }
+
+    private void ShowRowInfo(SongRow row)
+    {
+        var song = row.Song;
+        var meta = song.Metadata;
+        var fields = new List<(string, string)>
+        {
+            ("Título", song.DisplayName),
+            ("Artista", meta?.Artist ?? "Artista desconocido"),
+            ("Álbum", meta?.Album ?? "Álbum desconocido"),
+            ("Género", string.IsNullOrWhiteSpace(meta?.Genre) ? "—" : meta.Genre),
+            ("Formato", song.FileFormat),
+            ("Duración", row.DurationText)
+        };
+        if (meta?.AudioSampleRate is > 0 and var hz) fields.Add(("Frecuencia", $"{hz / 1000d:0.#} kHz"));
+        if (meta?.AudioBitrate is > 0 and var kbps) fields.Add(("Tasa de bits", $"{kbps} kb/s"));
+        fields.Add(("Archivo", song.FilePath));
+
+        string badge = song.FileFormat is "FLAC" or "WAV" ? "LOSSLESS" : song.FileFormat;
+        TonicModal.ShowInfo(Window.GetWindow(this), song.DisplayName, fields, badge);
+    }
+
     private void ResizeView(object sender, SizeChangedEventArgs e)
     {
         double width = e.NewSize.Width;
-        bool compact = width < 760;
-        bool shortView = e.NewSize.Height < 470;
-        bool compactTabs = compact && shortView;
-        CategoryTabs.Visibility = compactTabs ? Visibility.Collapsed : Visibility.Visible;
-        CompactCategory.Visibility = compactTabs ? Visibility.Visible : Visibility.Collapsed;
-        Summary.Visibility = shortView ? Visibility.Collapsed : Visibility.Visible;
-        Layout.Margin = compact ? new Thickness(12,8,12,4) : new Thickness(24,18,20,8);
-        Breadcrumb.Visibility = width < 700 ? Visibility.Collapsed : Visibility.Visible;
-        Shortcut.Visibility = compact ? Visibility.Collapsed : Visibility.Visible;
-        Detail.Visibility = compact ? Visibility.Collapsed : Visibility.Visible;
-        DetailColumn.Width = compact ? new GridLength(0) : new GridLength(.4, GridUnitType.Star);
-        Heading.Margin = shortView ? new Thickness(0,4,0,3) : new Thickness(0,17,0,14);
-        Title.FontSize = shortView ? 23 : 38;
-        Toolbar.Margin = shortView ? new Thickness(0,0,0,3) : new Thickness(0,6,0,10);
-        SortLabel.Visibility = width < 700 ? Visibility.Collapsed : Visibility.Visible;
-        Resources["ArtistColumn"] = new GridLength(1, GridUnitType.Star);
-        Resources["AlbumColumn"] = width < 660 ? new GridLength(0) : new GridLength(1, GridUnitType.Star);
-        Resources["TimeColumn"] = new GridLength(52);
-    }
+        bool narrow = width < 680;
+        bool veryNarrow = width < 520;
+        bool shortView = e.NewSize.Height < 420;
 
-    private void ResizeDetail(object sender, SizeChangedEventArgs e)
-    {
-        var size = e.NewSize;
-        var artwork = Math.Min(size.Width, size.Height * .69);
-        ArtFrame.Width = ArtFrame.Height = artwork;
-        DetailTitle.FontSize = Math.Clamp(artwork * .09, 21, 31);
+        CategoryTabs.Visibility = veryNarrow || shortView ? Visibility.Collapsed : Visibility.Visible;
+        CompactCategory.Visibility = veryNarrow || shortView ? Visibility.Visible : Visibility.Collapsed;
+        Summary.Visibility = width < 560 || shortView ? Visibility.Collapsed : Visibility.Visible;
+        Breadcrumb.Visibility = width < 500 ? Visibility.Collapsed : Visibility.Visible;
+        Shortcut.Visibility = narrow ? Visibility.Collapsed : Visibility.Visible;
+        CountBadge.Visibility = width < 620 ? Visibility.Collapsed : Visibility.Visible;
+        PlayAllLabel.Visibility = width < 480 ? Visibility.Collapsed : Visibility.Visible;
+        ImportLabel.Visibility = width < 460 ? Visibility.Collapsed : Visibility.Visible;
+        SortLabel.Visibility = width < 560 ? Visibility.Collapsed : Visibility.Visible;
+        Layout.Margin = narrow ? new Thickness(10, 8, 10, 6) : new Thickness(16, 12, 16, 10);
+        Title.FontSize = shortView ? 19 : 22;
+
+        bool showAlbum = width >= 560;
+        AlbumHeader.Visibility = showAlbum ? Visibility.Visible : Visibility.Collapsed;
+        Resources["AlbumColumn"] = showAlbum ? new GridLength(1.05, GridUnitType.Star) : new GridLength(0);
     }
 
     private void LoadRowArt(object sender, RoutedEventArgs e) => RefreshThumbnail((Image)sender);
-    private void UnloadRowArt(object sender, RoutedEventArgs e) => SongThumbnailLoader.Reset((Image)sender);
+    private void UnloadRowArt(object sender, RoutedEventArgs e) => thumbnails.Unregister((Image)sender);
     private void ChangeRowArt(object sender, DependencyPropertyChangedEventArgs e)
     {
         if (sender is Image { IsLoaded: true } image) RefreshThumbnail(image);

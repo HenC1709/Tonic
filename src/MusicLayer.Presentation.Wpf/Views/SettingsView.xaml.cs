@@ -12,8 +12,15 @@ public partial class SettingsView : UserControl
     private void ChangeFolder(object sender, RoutedEventArgs e) => ImportRequested?.Invoke(this, e);
 
     private void ShowFutureTheme(object sender, RoutedEventArgs e)
-        => MessageBox.Show(Window.GetWindow(this), "en futuras versiones", $"Tema · {((Button)sender).Content}",
-            MessageBoxButton.OK, MessageBoxImage.Information);
+        => TonicModal.ShowInfo(Window.GetWindow(this), $"Tema · {((Button)sender).Content}",
+            [("Disponibilidad", "Este tema estará disponible en futuras versiones de Tonic.")], "APARIENCIA");
+
+    private void ToggleStatesPreview(object sender, RoutedEventArgs e)
+    {
+        bool open = StatesPreviewPanel.Visibility != Visibility.Visible;
+        StatesPreviewPanel.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
+        StatesPreviewButton.Content = open ? "Ocultar tarjetas ‹" : "Mostrar tarjetas ›";
+    }
 
     private void ResizeSettings(object sender, SizeChangedEventArgs e)
     {

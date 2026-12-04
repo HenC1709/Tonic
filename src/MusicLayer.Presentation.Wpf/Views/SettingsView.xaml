@@ -143,9 +143,15 @@
                     </HeaderedContentControl>
                     <HeaderedContentControl Tag="&#xE8A4;">
                         <HeaderedContentControl.Header>
-                            <TextBlock Text="Letras" Style="{StaticResource SettingTitle}" />
+                            <TextBlock Text="Preferencias de letras" Style="{StaticResource SettingTitle}" />
                         </HeaderedContentControl.Header>
                         <StackPanel>
+                            <DockPanel>
+                                <CheckBox x:Name="RealtimeSwitch" DockPanel.Dock="Right" Style="{StaticResource Switch}"
+                                          AutomationProperties.Name="Mostrar letras en tiempo real" IsChecked="{Binding RealtimeLyrics}" />
+                                <TextBlock Text="Mostrar letras en tiempo real" TextWrapping="Wrap" />
+                            </DockPanel>
+                            <Border Height="1" Background="#304A50" Margin="0,4" />
                             <DockPanel>
                                 <CheckBox x:Name="FollowSwitch" DockPanel.Dock="Right" Style="{StaticResource Switch}" AutomationProperties.Name="Seguir el verso actual" IsChecked="{Binding FollowLyrics}" />
                                 <TextBlock Text="Seguir el verso actual" TextWrapping="Wrap" />
@@ -157,6 +163,46 @@
                             </DockPanel>
                         </StackPanel>
                     </HeaderedContentControl>
+                    <HeaderedContentControl Tag="&#xE946;">
+                        <HeaderedContentControl.Header>
+                            <StackPanel>
+                                <TextBlock Text="Vista previa de Estados UI" Style="{StaticResource SettingTitle}" />
+                                <TextBlock Text="Inspecciona las tarjetas de biblioteca vacía, letra ausente, error e importación." Style="{StaticResource Detail}" />
+                            </StackPanel>
+                        </HeaderedContentControl.Header>
+                        <Button x:Name="StatesPreviewButton" Content="Mostrar tarjetas ›" Click="ToggleStatesPreview"
+                                Style="{StaticResource StatusAction}" HorizontalAlignment="Right" />
+                    </HeaderedContentControl>
+                    <WrapPanel x:Name="StatesPreviewPanel" Visibility="Collapsed" Margin="0,4,0,8">
+                        <Border Style="{StaticResource StatusCard}" Width="290" Margin="0,0,10,10">
+                            <StackPanel>
+                                <TextBlock Text="BIBLIOTECA" FontSize="10" FontWeight="Bold" Foreground="#25E8A4" />
+                                <TextBlock Text="Tu biblioteca está vacía" FontWeight="Bold" FontSize="15" Margin="0,3,0,2" />
+                                <TextBlock Text="Importa canciones en MP3, WAV o FLAC para comenzar tu colección." FontSize="12" Foreground="{StaticResource SecondaryBrush}" TextWrapping="Wrap" />
+                            </StackPanel>
+                        </Border>
+                        <Border Style="{StaticResource StatusCard}" Width="290" Margin="0,0,10,10">
+                            <StackPanel>
+                                <TextBlock Text="LETRAS" FontSize="10" FontWeight="Bold" Foreground="#25E8A4" />
+                                <TextBlock Text="Letra no disponible" FontWeight="Bold" FontSize="15" Margin="0,3,0,2" />
+                                <TextBlock Text="No se encontró una letra para esta canción. Puedes buscarla en línea o asociar un archivo .lrc." FontSize="12" Foreground="{StaticResource SecondaryBrush}" TextWrapping="Wrap" />
+                            </StackPanel>
+                        </Border>
+                        <Border Style="{StaticResource StatusCard}" BorderBrush="#66F4847C" Width="290" Margin="0,0,10,10">
+                            <StackPanel>
+                                <TextBlock Text="REPRODUCCIÓN" FontSize="10" FontWeight="Bold" Foreground="#FF9D91" />
+                                <TextBlock Text="Error de reproducción" FontWeight="Bold" FontSize="15" Foreground="#FF9D91" Margin="0,3,0,2" />
+                                <TextBlock Text="No se pudo abrir la canción seleccionada. Puede que el archivo se haya movido." FontSize="12" Foreground="{StaticResource SecondaryBrush}" TextWrapping="Wrap" />
+                            </StackPanel>
+                        </Border>
+                        <Border Style="{StaticResource StatusCard}" Width="290" Margin="0,0,10,10">
+                            <StackPanel>
+                                <TextBlock Text="IMPORTACIÓN" FontSize="10" FontWeight="Bold" Foreground="#25E8A4" />
+                                <TextBlock Text="Importación completada" FontWeight="Bold" FontSize="15" Margin="0,3,0,2" />
+                                <TextBlock Text="Las canciones se añadieron correctamente y ya están listas en tu biblioteca." FontSize="12" Foreground="{StaticResource SecondaryBrush}" TextWrapping="Wrap" />
+                            </StackPanel>
+                        </Border>
+                    </WrapPanel>
                 </StackPanel>
             </Grid>
         </ScrollViewer>
