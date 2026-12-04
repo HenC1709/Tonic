@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.IO;
 using System.Security.Cryptography;
 using System.Text;
@@ -9,21 +10,25 @@ using MusicLayer.Presentation.Wpf.ViewModels;
 namespace MusicLayer.Presentation.Wpf.Views;
 
 /// <summary>
-/// Port of MAUI's LibraryCoverCache + CoverThumbnail for WPF:
-/// 1) O(1) lock-protected LRU cache of 320 frozen 96px BitmapSource thumbnails in RAM.
-/// 2) Negative lookup cache so coverless tracks never re-open TagLib on scroll.
-/// 3) Persistent 120px JPEG disk cache in LocalApplicationData\MusicLayer\Thumbnails-120.
+/// High-capacity in-memory LRU + persistent disk JPEG cache for track thumbnails.
+/// - Keeps up to 2,048 frozen 120px BitmapSources in RAM (including negative hits for coverless tracks)
+///   so scrolling never reloads or drops covers.
+/// - Deduplicates in-flight decodes per file path and lets them finish cleanly without premature
+///   cancellation when a virtualized row scrolls off-screen.
 /// </summary>
 internal static class CoverArtCache
 {
-    public const int Capacity = 320;
+    public const int Capacity = 2048;
     private const int ThumbnailSize = 120;
 
     private static readonly object Gate = new();
     private static readonly Dictionary<string, LinkedListNode<(string Key, BitmapSource? Image)>> Entries =
         new(StringComparer.OrdinalIgnoreCase);
     private static readonly LinkedList<(string Key, BitmapSource? Image)> Recent = new();
-    private static readonly SemaphoreSlim DecodeGate = new(3, 3);
+    private static readonly ConcurrentDictionary<string, Task<BitmapSource?>> InFlight =
+        new(StringComparer.OrdinalIgnoreCase);
+    private static readonly SemaphoreSlim DecodeGate = new(4, 4);
+    private static int prewarmVersion;
 
     private static string DiskDirectory => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
@@ -40,59 +45,86 @@ internal static class CoverArtCache
                 return false;
             }
 
-            Recent.Remove(node);
-            Recent.AddFirst(node);
+            if (Recent.First != node)
+            {
+                Recent.Remove(node);
+                Recent.AddFirst(node);
+            }
             image = node.Value.Image;
             return true;
         }
     }
 
-    public static async Task<BitmapSource?> GetOrLoadAsync(Song song, MainViewModel model, CancellationToken token)
+    /// <summary>
+    /// Returns the cached thumbnail immediately if in RAM, or joins/starts a shared background decode
+    /// that completes into the RAM + disk cache without being cancelled by row recycling.
+    /// </summary>
+    public static Task<BitmapSource?> GetOrLoadAsync(Song song, MainViewModel model)
     {
         var path = song.FilePath;
-        if (string.IsNullOrWhiteSpace(path)) return null;
-        if (TryFind(path, out var cached)) return cached;
+        if (string.IsNullOrWhiteSpace(path))
+            return Task.FromResult<BitmapSource?>(null);
 
-        await DecodeGate.WaitAsync(token).ConfigureAwait(false);
-        try
-        {
-            token.ThrowIfCancellationRequested();
-            if (TryFind(path, out cached)) return cached;
-            return await Task.Run(() => LoadCore(song, model, token), token).ConfigureAwait(false);
-        }
-        finally
-        {
-            DecodeGate.Release();
-        }
+        if (TryFind(path, out var cached))
+            return Task.FromResult(cached);
+
+        return InFlight.GetOrAdd(path, _ => DecodeAndCacheAsync(song, model));
     }
 
-    public static void PrewarmInBackground(IEnumerable<Song> songs, MainViewModel model, int limit = 64)
+    public static void PrewarmInBackground(IEnumerable<Song> songs, MainViewModel model, int limit = Capacity)
     {
         var batch = songs.Take(limit).ToArray();
         if (batch.Length == 0) return;
 
+        int run = Interlocked.Increment(ref prewarmVersion);
         _ = Task.Run(async () =>
         {
             foreach (var song in batch)
             {
+                if (Volatile.Read(ref prewarmVersion) != run) return;
                 if (TryFind(song.FilePath, out _)) continue;
                 try
                 {
-                    await GetOrLoadAsync(song, model, CancellationToken.None).ConfigureAwait(false);
+                    await GetOrLoadAsync(song, model).ConfigureAwait(false);
                 }
                 catch
                 {
-                    // Ignore unreadable covers during background prewarm.
+                    // Ignore unreadable embedded covers during background prewarm.
                 }
             }
         });
     }
 
-    private static BitmapSource? LoadCore(Song song, MainViewModel model, CancellationToken token)
+    private static async Task<BitmapSource?> DecodeAndCacheAsync(Song song, MainViewModel model)
+    {
+        var path = song.FilePath;
+        try
+        {
+            await DecodeGate.WaitAsync().ConfigureAwait(false);
+            try
+            {
+                if (TryFind(path, out var existing)) return existing;
+                return await Task.Run(() => LoadCore(song, model)).ConfigureAwait(false);
+            }
+            finally
+            {
+                DecodeGate.Release();
+            }
+        }
+        catch
+        {
+            return null;
+        }
+        finally
+        {
+            InFlight.TryRemove(path, out _);
+        }
+    }
+
+    private static BitmapSource? LoadCore(Song song, MainViewModel model)
     {
         var path = song.FilePath;
         if (TryFind(path, out var existing)) return existing;
-        token.ThrowIfCancellationRequested();
 
         string? diskCacheFile = GetDiskCachePath(path);
         if (diskCacheFile is not null && File.Exists(diskCacheFile))
@@ -121,7 +153,6 @@ internal static class CoverArtCache
             return null;
         }
 
-        token.ThrowIfCancellationRequested();
         var decoded = TryDecodeBytes(rawBytes, ThumbnailSize);
         if (decoded is not null && diskCacheFile is not null)
             TrySaveDiskThumbnail(decoded, diskCacheFile);
@@ -136,8 +167,11 @@ internal static class CoverArtCache
         {
             if (Entries.TryGetValue(key, out var existing))
             {
-                Recent.Remove(existing);
-                Recent.AddFirst(existing);
+                if (Recent.First != existing)
+                {
+                    Recent.Remove(existing);
+                    Recent.AddFirst(existing);
+                }
                 return;
             }
 

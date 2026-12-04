@@ -219,36 +219,53 @@
         <Border Background="{TemplateBinding Background}" CornerRadius="2" />
     </ControlTemplate>
     <Style x:Key="PlaybackSlider" TargetType="Slider">
+        <Setter Property="Cursor" Value="Hand" />
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="Slider">
-                    <Border x:Name="FocusRing" Height="24" Padding="2,0" Background="Transparent"
+                    <Border x:Name="FocusRing" Height="22" Padding="2,0" Background="Transparent"
                             BorderBrush="Transparent" BorderThickness="1" CornerRadius="6">
                         <Track x:Name="PART_Track" VerticalAlignment="Center">
                             <Track.DecreaseRepeatButton>
-                                <RepeatButton Command="Slider.DecreaseLarge" Focusable="False" Height="4"
-                                              Background="{StaticResource AccentBrush}" Template="{StaticResource TrackButton}" />
+                                <RepeatButton x:Name="FillTrack" Command="Slider.DecreaseLarge" Focusable="False" Height="3.5"
+                                              Template="{StaticResource TrackButton}">
+                                    <RepeatButton.Background>
+                                        <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
+                                            <GradientStop Color="#19C78C" Offset="0" />
+                                            <GradientStop Color="#25E8A4" Offset="0.7" />
+                                            <GradientStop Color="#7FFFD4" Offset="1" />
+                                        </LinearGradientBrush>
+                                    </RepeatButton.Background>
+                                </RepeatButton>
                             </Track.DecreaseRepeatButton>
-                            <Track.Thumb><Thumb Width="12" Height="12">
-                                <Thumb.Template><ControlTemplate TargetType="Thumb">
-                                    <Ellipse Fill="{StaticResource InkBrush}" />
-                                </ControlTemplate></Thumb.Template>
-                            </Thumb></Track.Thumb>
+                            <Track.Thumb>
+                                <Thumb x:Name="SliderThumb" Width="12" Height="12" Opacity="0">
+                                    <Thumb.Template>
+                                        <ControlTemplate TargetType="Thumb">
+                                            <Border Background="#F2F8F7" BorderBrush="#25E8A4" BorderThickness="1.5"
+                                                    CornerRadius="6" />
+                                        </ControlTemplate>
+                                    </Thumb.Template>
+                                </Thumb>
+                            </Track.Thumb>
                             <Track.IncreaseRepeatButton>
-                                <RepeatButton Command="Slider.IncreaseLarge" Focusable="False" Height="4"
-                                              Background="{StaticResource LibraryBrush}" Template="{StaticResource TrackButton}" />
+                                <RepeatButton x:Name="EmptyTrack" Command="Slider.IncreaseLarge" Focusable="False" Height="3.5"
+                                              Background="#386B8A88" Template="{StaticResource TrackButton}" />
                             </Track.IncreaseRepeatButton>
                         </Track>
                     </Border>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
-                            <Setter TargetName="FocusRing" Property="Background" Value="{StaticResource HoverBrush}" />
+                            <Setter TargetName="FillTrack" Property="Height" Value="5" />
+                            <Setter TargetName="EmptyTrack" Property="Height" Value="5" />
+                            <Setter TargetName="SliderThumb" Property="Opacity" Value="1" />
                         </Trigger>
                         <Trigger Property="IsKeyboardFocused" Value="True">
-                            <Setter TargetName="FocusRing" Property="BorderBrush" Value="{StaticResource InkBrush}" />
+                            <Setter TargetName="SliderThumb" Property="Opacity" Value="1" />
+                            <Setter TargetName="FocusRing" Property="BorderBrush" Value="#5925E8A4" />
                         </Trigger>
                         <Trigger Property="IsEnabled" Value="False">
-                            <Setter TargetName="FocusRing" Property="Opacity" Value="0.48" />
+                            <Setter TargetName="FocusRing" Property="Opacity" Value="0.42" />
                         </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>

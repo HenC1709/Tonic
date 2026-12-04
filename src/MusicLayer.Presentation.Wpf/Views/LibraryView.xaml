@@ -302,7 +302,7 @@
                              VirtualizingPanel.IsVirtualizing="True"
                              VirtualizingPanel.VirtualizationMode="Recycling"
                              VirtualizingPanel.ScrollUnit="Pixel"
-                             VirtualizingPanel.CacheLength="1,1"
+                             VirtualizingPanel.CacheLength="2,2"
                              VirtualizingPanel.CacheLengthUnit="Page"
                              MouseDoubleClick="ActivateRow"
                              MouseRightButtonUp="OpenRowContextMenuOnRightClick"
@@ -384,7 +384,7 @@
                                             <TextBlock Text="&#xEC4F;" FontFamily="Segoe MDL2 Assets" FontSize="13"
                                                        Foreground="#3D6B68" HorizontalAlignment="Center" VerticalAlignment="Center" />
                                             <Image Loaded="LoadRowArt" Unloaded="UnloadRowArt" DataContextChanged="ChangeRowArt"
-                                                   Stretch="UniformToFill" RenderOptions.BitmapScalingMode="LowQuality" />
+                                                   Stretch="UniformToFill" RenderOptions.BitmapScalingMode="Linear" />
                                         </Grid>
                                     </Border>
 

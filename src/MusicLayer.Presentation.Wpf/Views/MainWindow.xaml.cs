@@ -4,6 +4,7 @@ using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media.Imaging;
+using System.Windows.Shell;
 using System.Windows.Threading;
 using Microsoft.Win32;
 using MusicLayer.Presentation.Wpf.ViewModels;
@@ -20,7 +21,7 @@ public partial class MainWindow : Window
         Interval = TimeSpan.FromMilliseconds(200)
     };
     private bool userWantsNowPlayingPane = true;
-    private double savedNowPlayingWidth = 336;
+    private double savedNowPlayingWidth = 344;
     private WindowState savedWindowState = WindowState.Normal;
     private bool closing;
     private bool canClose;
@@ -64,6 +65,7 @@ public partial class MainWindow : Window
         Loaded -= RestorePreferences;
         viewModel.Lyrics.IsOpen = true;
         await viewModel.InitializeAsync();
+        UpdateWindowChromeMetrics();
         UpdateResponsiveWorkspace();
     }
 
@@ -72,34 +74,77 @@ public partial class MainWindow : Window
         _ = viewModel.TrySyncFolderInBackgroundAsync();
     }
 
+    private void OnWindowStateChanged(object? sender, EventArgs e)
+    {
+        UpdateWindowChromeMetrics();
+    }
+
+    private void UpdateWindowChromeMetrics()
+    {
+        bool maximized = WindowState == WindowState.Maximized;
+        MaximizeGlyph.Text = maximized ? "\uE923" : "\uE922";
+        MaximizeRestoreButton.ToolTip = maximized ? "Restaurar" : "Maximizar";
+
+        if (IsFullScreen)
+        {
+            WindowBorder.BorderThickness = new Thickness(0);
+            RootWindowGrid.Margin = new Thickness(0);
+        }
+        else if (maximized)
+        {
+            // Compensate for Windows maximized border overhang when using WindowChrome.
+            WindowBorder.BorderThickness = new Thickness(0);
+            RootWindowGrid.Margin = new Thickness(7);
+        }
+        else
+        {
+            WindowBorder.BorderThickness = new Thickness(1);
+            RootWindowGrid.Margin = new Thickness(0);
+        }
+    }
+
+    private void MinimizeWindow(object sender, RoutedEventArgs e) => WindowState = WindowState.Minimized;
+
+    private void ToggleMaximizeWindow(object sender, RoutedEventArgs e)
+    {
+        if (IsFullScreen)
+        {
+            SetFullScreen(false);
+            return;
+        }
+        WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
+    }
+
+    private void CloseWindow(object sender, RoutedEventArgs e) => Close();
+
+    private void GoHomeLibrary(object sender, RoutedEventArgs e)
+    {
+        if (IsFullScreen) SetFullScreen(false);
+        Library.IsChecked = true;
+    }
+
+    private void QuickFocusSearch(object sender, RoutedEventArgs e)
+    {
+        if (IsFullScreen) SetFullScreen(false);
+        Library.IsChecked = true;
+        LibraryScreen.FocusSearch();
+    }
+
     private void UpdateResponsiveWorkspace()
     {
         if (IsFullScreen)
         {
-            RailColumn.Width = new GridLength(0);
-            NavigationRail.Visibility = Visibility.Collapsed;
+            TopTitleBar.Visibility = Visibility.Collapsed;
             WorkspaceGrid.Margin = new Thickness(0);
             ApplyNowPlayingVisibility(false);
             return;
         }
 
-        NavigationRail.Visibility = Visibility.Visible;
-        WorkspaceGrid.Margin = new Thickness(8, 8, 8, 6);
+        TopTitleBar.Visibility = Visibility.Visible;
+        WorkspaceGrid.Margin = new Thickness(10, 2, 10, 6);
+        VolumeLabel.Visibility = ActualWidth < 840 ? Visibility.Collapsed : Visibility.Visible;
 
-        bool compactRail = ActualWidth < 920;
-        RailColumn.Width = new GridLength(compactRail ? 62 : Math.Clamp(ActualWidth * 0.14, 158, 198));
-        Brand.Visibility = FolderInfo.Visibility = MenuButtonLabel.Visibility = RailSectionHeading.Visibility =
-            compactRail ? Visibility.Collapsed : Visibility.Visible;
-
-        bool shortWindow = ActualHeight < 530;
-        Resources["RailLinkMargin"] = new Thickness(0, shortWindow ? 0 : 2, 0, shortWindow ? 0 : 2);
-        NavigationPanel.Margin = new Thickness(10, shortWindow ? 10 : 50, 10, 10);
-        var routePadding = shortWindow ? 3 : 8;
-        Resources["MenuRoutePadding"] = new Thickness(12, routePadding, 12, routePadding);
-
-        VolumeLabel.Visibility = ActualWidth < 860 ? Visibility.Collapsed : Visibility.Visible;
-
-        bool canFitSidebar = ActualWidth >= 820;
+        bool canFitSidebar = ActualWidth >= 780;
         bool screenSupportsSidebar = Library.IsChecked == true || PlaylistsTab.IsChecked == true;
         bool showSidebar = userWantsNowPlayingPane && canFitSidebar && screenSupportsSidebar;
         ApplyNowPlayingVisibility(showSidebar);
@@ -121,9 +166,9 @@ public partial class MainWindow : Window
         {
             NowPlayingScreen.Visibility = Visibility.Visible;
             NowPlayingSplitter.Visibility = Visibility.Visible;
-            SplitterColumn.Width = new GridLength(6);
-            NowPlayingColumn.MinWidth = 268;
-            double targetWidth = Math.Clamp(savedNowPlayingWidth, 280, Math.Max(280, ActualWidth * 0.34));
+            SplitterColumn.Width = new GridLength(8);
+            NowPlayingColumn.MinWidth = 272;
+            double targetWidth = Math.Clamp(savedNowPlayingWidth, 286, Math.Max(286, ActualWidth * 0.34));
             NowPlayingColumn.Width = new GridLength(targetWidth);
         }
 
@@ -190,12 +235,13 @@ public partial class MainWindow : Window
     private void SetFullScreen(bool enable)
     {
         if (IsFullScreen == enable) return;
-        CloseNavigationMenu(restoreFocus: false);
         IsFullScreen = enable;
 
+        var chrome = WindowChrome.GetWindowChrome(this);
         if (enable)
         {
             savedWindowState = WindowState;
+            if (chrome is not null) chrome.CaptionHeight = 0;
             if (WindowState == WindowState.Maximized)
                 WindowState = WindowState.Normal;
             WindowStyle = WindowStyle.None;
@@ -204,11 +250,13 @@ public partial class MainWindow : Window
         }
         else
         {
+            if (chrome is not null) chrome.CaptionHeight = 48;
             WindowStyle = WindowStyle.SingleBorderWindow;
             ResizeMode = ResizeMode.CanResize;
             WindowState = savedWindowState == WindowState.Minimized ? WindowState.Normal : savedWindowState;
         }
 
+        UpdateWindowChromeMetrics();
         UpdateResponsiveWorkspace();
     }
 
@@ -229,31 +277,19 @@ public partial class MainWindow : Window
             return;
         }
 
-        if (e.Key == Key.Escape)
+        if (e.Key == Key.Escape && IsFullScreen)
         {
-            if (NavigationOverlay.IsVisible)
-            {
-                CloseNavigationMenu();
-                e.Handled = true;
-                return;
-            }
-            if (IsFullScreen)
-            {
-                SetFullScreen(false);
-                e.Handled = true;
-                return;
-            }
+            SetFullScreen(false);
+            e.Handled = true;
+            return;
         }
 
         if (e.Key == Key.F && Keyboard.Modifiers == ModifierKeys.Control)
         {
-            if (IsFullScreen) SetFullScreen(false);
-            CloseNavigationMenu(restoreFocus: false);
-            Library.IsChecked = true;
-            LibraryScreen.FocusSearch();
+            QuickFocusSearch(sender, e);
             e.Handled = true;
         }
-        else if (Keyboard.Modifiers == ModifierKeys.Alt && !NavigationOverlay.IsVisible && !IsFullScreen)
+        else if (Keyboard.Modifiers == ModifierKeys.Alt && !IsFullScreen)
         {
             var key = e.Key == Key.System ? e.SystemKey : e.Key;
             if (key == Key.Left) e.Handled = GoToHistory(-1);
@@ -273,6 +309,7 @@ public partial class MainWindow : Window
         screenHistory.RemoveRange(screenHistoryIndex + 1, screenHistory.Count - screenHistoryIndex - 1);
         screenHistory.Add(screen);
         screenHistoryIndex++;
+        UpdateHistoryButtons();
     }
 
     private bool GoToHistory(int direction)
@@ -282,55 +319,21 @@ public partial class MainWindow : Window
 
         screenHistoryIndex = next;
         screenHistory[next].IsChecked = true;
+        UpdateHistoryButtons();
         return true;
     }
 
-    private void OpenNavigationMenu(object sender, RoutedEventArgs e)
+    private void UpdateHistoryButtons()
     {
-        NavigationOverlay.Visibility = Visibility.Visible;
-        SetScreenTabNavigation(KeyboardNavigationMode.None);
-        NavigationOverlay.UpdateLayout();
-        var active = SettingsTab.IsChecked == true ? MenuSettings
-            : PlaylistsTab.IsChecked == true ? MenuPlaylists
-            : LyricsTab.IsChecked == true ? MenuLyrics
-            : MenuLibrary;
-        active.Focus();
+        HistoryBackBtn.IsEnabled = screenHistoryIndex > 0;
+        HistoryForwardBtn.IsEnabled = screenHistoryIndex + 1 < screenHistory.Count;
     }
 
-    private void CloseNavigationMenu(bool restoreFocus = true)
-    {
-        if (NavigationOverlay.Visibility != Visibility.Visible) return;
-        NavigationOverlay.Visibility = Visibility.Collapsed;
-        SetScreenTabNavigation(KeyboardNavigationMode.Continue);
-        if (restoreFocus) NavigationMenuButton.Focus();
-    }
-
-    private void SetScreenTabNavigation(KeyboardNavigationMode mode)
-    {
-        KeyboardNavigation.SetTabNavigation(NavigationRail, mode);
-        KeyboardNavigation.SetTabNavigation(ScreenHost, mode);
-        KeyboardNavigation.SetTabNavigation(PlayerBar, mode);
-    }
-
-    private void DismissNavigationMenu(object sender, RoutedEventArgs e) => CloseNavigationMenu();
-    private void DismissNavigationBackdrop(object sender, MouseButtonEventArgs e) => CloseNavigationMenu();
-
-    private void NavigateFromMenu(object sender, RoutedEventArgs e)
-    {
-        if (sender is not Button { CommandParameter: RadioButton destination }) return;
-        destination.SetCurrentValue(ToggleButton.IsCheckedProperty, true);
-        CloseNavigationMenu();
-    }
-
-    private void ImportFromMenu(object sender, RoutedEventArgs e)
-    {
-        CloseNavigationMenu();
-        ChooseFolder(sender, e);
-    }
+    private void GoBackScreen(object sender, RoutedEventArgs e) => GoToHistory(-1);
+    private void GoForwardScreen(object sender, RoutedEventArgs e) => GoToHistory(1);
 
     private void ShowLyrics(object sender, RoutedEventArgs e)
     {
-        CloseNavigationMenu(restoreFocus: false);
         if (LyricsTab.IsChecked == true)
         {
             if (IsFullScreen) SetFullScreen(false);

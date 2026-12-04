@@ -1,236 +1,97 @@
+using System.Runtime.CompilerServices;
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Input;
 using System.Windows.Media;
-using System.Windows.Media.Animation;
-using System.Windows.Threading;
 using MusicLayer.Presentation.Wpf.ViewModels;
 using MusicLayer.Shared.ViewModels;
 
 namespace MusicLayer.Presentation.Wpf.Views;
 
 /// <summary>
-/// Super-scroll thumbnail loader ported from MAUI's LibraryTrackListHandler:
-/// - Suppresses/clears row artwork for ~190 ms during fast mouse-wheel bursts OR scrollbar drags
-///   so virtualized row recycling stays smooth at 60/120 FPS.
-/// - Restores thumbnails immediately once scrolling settles, using CoverArtCache (LRU + persistent JPEG cache)
-///   with a subtle 115 ms fade-in.
+/// Zero-flicker thumbnail binder backed by CoverArtCache:
+/// - Never strips covers during fast scroll (mouse wheel or scrollbar).
+/// - Skips redundant reloads when the Image is already displaying the same song path.
+/// - Never cancels shared background decodes when a virtualized row scrolls out of view;
+///   only ignores stale UI assignments via a lightweight version stamp per Image.
 /// </summary>
 internal sealed class SongThumbnailLoader
 {
-    private static readonly TimeSpan SettleDelay = TimeSpan.FromMilliseconds(190);
-    private static readonly Duration FadeDuration = new(TimeSpan.FromMilliseconds(115));
-
-    private readonly DispatcherTimer settleTimer;
-    private readonly HashSet<Image> trackedImages = [];
-    private TaskCompletionSource? scrollSettled;
-    private long lastScrollTick;
-    private long lastWheelTick;
-    private int wheelBurstCount;
-    private double rollingVerticalDelta;
-    private bool fastScrolling;
-    private MainViewModel? lastModel;
-    private ImageSource? lastFallback;
-
-    public SongThumbnailLoader()
+    private sealed class ImageState
     {
-        settleTimer = new DispatcherTimer(DispatcherPriority.Normal)
-        {
-            Interval = SettleDelay
-        };
-        settleTimer.Tick += OnScrollSettled;
+        public string? BoundPath;
+        public int Version;
     }
 
-    public bool IsFastScrolling => fastScrolling;
+    private static readonly ConditionalWeakTable<Image, ImageState> States = new();
+
+    public bool IsFastScrolling => false;
 
     public void AttachScrollHost(DependencyObject listControl)
     {
-        if (listControl is UIElement element)
-        {
-            element.AddHandler(UIElement.PreviewMouseWheelEvent, new MouseWheelEventHandler(OnPreviewMouseWheel), handledEventsToo: true);
-            element.AddHandler(ScrollViewer.ScrollChangedEvent, new ScrollChangedEventHandler(OnScrollChanged));
-        }
-    }
-
-    private void OnPreviewMouseWheel(object sender, MouseWheelEventArgs e)
-    {
-        if (e.Delta == 0) return;
-
-        long now = Environment.TickCount64;
-        if (now - lastWheelTick <= 240)
-            wheelBurstCount++;
-        else
-            wheelBurstCount = 1;
-        lastWheelTick = now;
-
-        // Trigger super-scroll cover suppression on rapid wheel spinning (2+ ticks within 240ms)
-        // or high-velocity free-spin wheel impulses.
-        if (fastScrolling || wheelBurstCount >= 2 || Math.Abs(e.Delta) >= 240)
-            EnterFastScroll();
-    }
-
-    private void OnScrollChanged(object sender, ScrollChangedEventArgs e)
-    {
-        if (Math.Abs(e.VerticalChange) < 0.5 || e.ViewportHeightChange != 0) return;
-
-        long now = Environment.TickCount64;
-        if (now - lastScrollTick <= 220)
-            rollingVerticalDelta += Math.Abs(e.VerticalChange);
-        else
-            rollingVerticalDelta = Math.Abs(e.VerticalChange);
-        lastScrollTick = now;
-
-        // Trigger on scrollbar thumb drags, page jumps, or sustained fast wheel/trackpad scrolling.
-        bool isRapid = fastScrolling
-            || Math.Abs(e.VerticalChange) >= 56
-            || rollingVerticalDelta >= 72;
-
-        if (isRapid)
-            EnterFastScroll();
-    }
-
-    private void EnterFastScroll()
-    {
-        if (!fastScrolling)
-        {
-            fastScrolling = true;
-            scrollSettled ??= new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-            StripVisibleCovers();
-        }
-
-        settleTimer.Stop();
-        settleTimer.Start();
-    }
-
-    private void StripVisibleCovers()
-    {
-        foreach (var img in trackedImages)
-        {
-            if (img.IsLoaded)
-            {
-                CancelPending(img);
-                img.BeginAnimation(UIElement.OpacityProperty, null);
-                img.Opacity = 0;
-                img.Source = null;
-            }
-        }
-    }
-
-    private void OnScrollSettled(object? sender, EventArgs e)
-    {
-        settleTimer.Stop();
-        fastScrolling = false;
-        wheelBurstCount = 0;
-        rollingVerticalDelta = 0;
-
-        var pending = scrollSettled;
-        scrollSettled = null;
-        pending?.TrySetResult();
-
-        if (lastFallback is null) return;
-        foreach (var img in trackedImages.ToArray())
-        {
-            if (img.IsLoaded && img.Source is null)
-                Refresh(img, lastModel, lastFallback, animateIn: true);
-        }
+        // Intentionally a no-op: covers stay pinned in RAM via CoverArtCache
+        // so scrolling with either the mouse wheel or scrollbar never clears or blinks them.
     }
 
     public void Unregister(Image image)
     {
-        trackedImages.Remove(image);
-        Reset(image);
+        // Advance the version so any stale UI callback won't overwrite a recycled container,
+        // without cancelling the shared background decode or wiping the cached bitmap.
+        if (States.TryGetValue(image, out var state))
+            state.Version++;
     }
 
     public static void Reset(Image image)
     {
-        CancelPending(image);
-        image.BeginAnimation(UIElement.OpacityProperty, null);
-        image.Opacity = 1;
+        if (States.TryGetValue(image, out var state))
+        {
+            state.Version++;
+            state.BoundPath = null;
+        }
         image.Source = null;
     }
 
-    private static void CancelPending(Image image)
+    public async void Refresh(Image image, MainViewModel? model, ImageSource fallback)
     {
-        (image.Tag as CancellationTokenSource)?.Cancel();
-        (image.Tag as CancellationTokenSource)?.Dispose();
-        image.Tag = null;
-    }
+        var state = States.GetOrCreateValue(image);
 
-    public async void Refresh(Image image, MainViewModel? model, ImageSource fallback, bool animateIn = false)
-    {
-        trackedImages.Add(image);
-        lastModel = model;
-        lastFallback = fallback;
-
-        CancelPending(image);
         if (image.DataContext is not SongRow row || model is null)
         {
+            state.Version++;
+            state.BoundPath = null;
             image.Source = null;
             return;
         }
 
-        // During active super-scroll (mouse wheel or scrollbar), strip covers until motion settles.
-        if (fastScrolling)
+        string path = row.Song.FilePath;
+
+        // Avoid redundant reloads when Loaded / DataContextChanged fire for the exact same track.
+        if (StringComparer.OrdinalIgnoreCase.Equals(state.BoundPath, path) && image.Source is not null)
+            return;
+
+        int requestVersion = ++state.Version;
+        state.BoundPath = path;
+
+        // Synchronous O(1) RAM cache hit: instant assignment, zero flicker, zero async overhead.
+        if (CoverArtCache.TryFind(path, out var instant))
         {
-            image.BeginAnimation(UIElement.OpacityProperty, null);
-            image.Opacity = 0;
-            image.Source = null;
+            image.Source = instant ?? fallback;
             return;
         }
 
-        // Instant synchronous hit from RAM LRU cache (zero flicker, zero async allocation).
-        if (CoverArtCache.TryFind(row.Song.FilePath, out var instant))
-        {
-            ApplySource(image, instant ?? fallback, animateIn);
-            return;
-        }
+        // First-time load (not in RAM yet): show fallback while the shared decode task finishes
+        // and populates CoverArtCache without ever being cancelled mid-flight.
+        image.Source = fallback;
 
-        image.Source = null;
-        image.Opacity = 0;
-
-        var request = new CancellationTokenSource();
-        image.Tag = request;
-        var token = request.Token;
         try
         {
-            if (scrollSettled?.Task is { } waitTask)
-                await waitTask.WaitAsync(token);
-
-            if (token.IsCancellationRequested) return;
-
-            var art = await CoverArtCache.GetOrLoadAsync(row.Song, model, token);
-            if (token.IsCancellationRequested || image.Tag != request) return;
-
-            ApplySource(image, art ?? fallback, animateIn: true);
+            var art = await CoverArtCache.GetOrLoadAsync(row.Song, model);
+            if (state.Version != requestVersion) return;
+            image.Source = art ?? fallback;
         }
-        catch (OperationCanceledException) when (token.IsCancellationRequested) { }
         catch (Exception)
         {
-            if (!token.IsCancellationRequested && image.Tag == request)
-                ApplySource(image, fallback, animateIn: false);
-        }
-        finally
-        {
-            if (image.Tag == request)
-            {
-                image.Tag = null;
-                request.Dispose();
-            }
-        }
-    }
-
-    private static void ApplySource(Image image, ImageSource source, bool animateIn)
-    {
-        image.Source = source;
-        if (animateIn && SystemParameters.ClientAreaAnimation)
-        {
-            image.Opacity = 0.15;
-            image.BeginAnimation(UIElement.OpacityProperty, new DoubleAnimation(0.15, 1.0, FadeDuration));
-        }
-        else
-        {
-            image.BeginAnimation(UIElement.OpacityProperty, null);
-            image.Opacity = 1.0;
+            if (state.Version == requestVersion)
+                image.Source = fallback;
         }
     }
 }

@@ -362,7 +362,7 @@ public partial class NowPlayingView : UserControl
     private void UnloadRowArt(object sender, RoutedEventArgs e) => thumbnails.Unregister((Image)sender);
     private void ChangeRowArt(object sender, DependencyPropertyChangedEventArgs e)
     {
-        if (sender is Image { IsLoaded: true } image) RefreshThumbnail(image);
+        if (sender is Image image) RefreshThumbnail(image);
     }
 
     private void RefreshThumbnail(Image image) => thumbnails.Refresh(image, Model, (ImageSource)Resources["LibraryArtwork"]);
